@@ -11,7 +11,7 @@
 <meta name="application-name" content="픽클 뮤직">
 <meta name="description" content="곡을 검색해 플레이리스트에 담고, 가사를 보며 듣는 음악 감상 웹앱">
 <!-- 새 빌드 감지용 버전 표식: index.html과 APP_BUILD_VERSION이 다르면 새 판이 올라온 것 -->
-<meta name="app-build" content="2026-12-16.1">
+<meta name="app-build" content="2026-12-16.2">
 <title>픽클 뮤직 · 음악 감상</title>
 <style>
 :root{
@@ -1083,7 +1083,7 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
      ========================================================= */
   const LS_KEY = 'pickleMusic.v1';
   // 이 빌드의 버전 — 서버 index.html 의 <meta name="app-build"> 와 다르면 새 판이 올라온 것
-  const APP_BUILD_VERSION = '2026-12-16.1';
+  const APP_BUILD_VERSION = '2026-12-16.2';
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const ICON_PLAY = 'M8 5.2v13.6L19 12 8 5.2z';
@@ -4009,6 +4009,18 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     if (!(opts && opts.quiet)) toast('재생리스트에서 뺐어요.');
   }
 
+  // 목록에서 곡 제목·행을 눌렀을 때 — 지금 걸려 있는 곡이면 처음부터 다시 틀지 않고
+  // 바로 '지금 재생' 시트를 연다(재생 위치·일시정지 상태를 그대로 이어 쓸 수 있게).
+  // 다른 곡이면 지금까지처럼 즉시 재생한다.
+  function playFromRow(track) {
+    if (!track) return false;
+    if (currentTrack && isSameTrack(currentTrack, track)) { openSheet(); return true; }
+    const local = state.queue.find((q) => q.uid === track.uid);
+    if (local) playTrack(local);
+    else { addToQueue(track, { silent: true }); playTrack(state.queue[state.queue.length - 1]); }
+    return true;
+  }
+
   function onListClick(ev) {
     const btn = ev.target.closest('[data-act]');
     if (!btn) return;
@@ -4019,9 +4031,7 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     if (!t) return;
     const act = btn.dataset.act;
     if (act === 'play') {
-      const local = state.queue.find((q) => q.uid === t.uid);
-      if (local) playTrack(local);
-      else { addToQueue(t, { silent: true }); playTrack(state.queue[state.queue.length - 1]); }
+      playFromRow(t);
     } else if (act === 'toggle') {
       toggleQueue(t);
     } else if (act === 'add') {
@@ -5024,7 +5034,7 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     MELON_TOP100, chartTracks, chartTrack, searchBuiltin, itunesSearch, isRemoteHttp,
     renderChart, chartAddAndPlay, seedChart, findTrack, playTrack, openTrackModal,
     openSettingsModal, DEFAULT_PIPED, DEFAULT_INVIDIOUS,
-    isSameTrack, dedupeTracks, queueMatch, shuffleArray, randomPlayQueue,
+    isSameTrack, dedupeTracks, queueMatch, shuffleArray, randomPlayQueue, playFromRow, onListClick,
     parseListLine, parsePlaylistText, listMatchScore, bestListMatch, matchListLines, openImportListModal,
     addLocalFiles, importPlaylist, paintSourceBadge,
     createFullSongCore, core, resolveCtx, serverList, resolveVideoId, fetchStreamsFor,
