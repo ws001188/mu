@@ -11,7 +11,7 @@
 <meta name="application-name" content="픽클 뮤직">
 <meta name="description" content="곡을 검색해 플레이리스트에 담고, 가사를 보며 듣는 음악 감상 웹앱">
 <!-- 새 빌드 감지용 버전 표식: index.html과 APP_BUILD_VERSION이 다르면 새 판이 올라온 것 -->
-<meta name="app-build" content="2026-12-16.2">
+<meta name="app-build" content="2026-12-16.3">
 <title>픽클 뮤직 · 음악 감상</title>
 <style>
 :root{
@@ -1083,7 +1083,7 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
      ========================================================= */
   const LS_KEY = 'pickleMusic.v1';
   // 이 빌드의 버전 — 서버 index.html 의 <meta name="app-build"> 와 다르면 새 판이 올라온 것
-  const APP_BUILD_VERSION = '2026-12-16.2';
+  const APP_BUILD_VERSION = '2026-12-16.3';
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const ICON_PLAY = 'M8 5.2v13.6L19 12 8 5.2z';
@@ -1630,7 +1630,7 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
   function core() {
     if (!fullSongCore) {
       fullSongCore = createFullSongCore({
-        fetchJson: (u, ms) => fetchJson(u, ms),
+        fetchJson: (u, ms) => coreFetchJson(u, ms),
         setTimeout: (fn, ms) => setTimeout(fn, ms),
         clearTimeout: (t) => clearTimeout(t)
       });
@@ -1859,6 +1859,140 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
       }
       localStorage.setItem(YT_CACHE_KEY, JSON.stringify(state.ytCache));
     } catch (_) {}
+  }
+
+  /* =========================================================
+     ⚡ 영구 오디오 URL 캐시(localStorage) — 한 번 조회한 스트림 주소는
+       만료(expire) 전까지 재사용해 네트워크 조회 없이 0ms에 재생한다.
+     ========================================================= */
+  const STREAM_URL_CACHE_KEY  = 'pickleMusic.streamurl.v1';
+  const STREAM_URL_MAX        = 300;               // 저장 상한 (곡 수)
+  const STREAM_URL_MARGIN_MS  = 90 * 1000;         // 만료 90초 전부터는 임박으로 보고 갱신
+  const STREAM_URL_FALLBACK_MS = 10 * 60 * 1000;   // expire 파라미터가 없는 주소의 보존 기간
+
+  // YouTube 스트림 URL의 expire=(unix 초) 파라미터 → ms 시각
+  function parseUrlExpire(url) {
+    const m = String(url || '').match(/[?&]expire=(\d{6,})/);
+    const v = m ? Number(m[1]) : 0;
+    return v > 0 ? v * 1000 : 0;
+  }
+
+  function loadStreamUrlCache() {
+    try {
+      const raw = localStorage.getItem(STREAM_URL_CACHE_KEY);
+      const d = raw ? JSON.parse(raw) : null;
+      return (d && typeof d === 'object') ? d : {};
+    } catch (_) { return {}; }
+  }
+
+  function saveStreamUrlCache(cache) {
+    try { localStorage.setItem(STREAM_URL_CACHE_KEY, JSON.stringify(cache)); } catch (_) {}
+  }
+
+  // 조회·재생에 성공한 오디오 스트림 URL을 만료 시각과 함께 저장한다
+  function persistStreamUrl(videoId, stream) {
+    if (!videoId || !stream || !stream.url) return false;
+    const cache = loadStreamUrlCache();
+    const exp = parseUrlExpire(stream.url) || (Date.now() + STREAM_URL_FALLBACK_MS);
+    cache[videoId] = {
+      url: stream.url, mime: stream.mime || 'audio/mp4',
+      bitrate: stream.bitrate || 0, inst: stream.inst || '',
+      exp: exp, at: Date.now()
+    };
+    const keys = Object.keys(cache);
+    if (keys.length > STREAM_URL_MAX) {
+      keys.sort((a, b) => (cache[b].at || 0) - (cache[a].at || 0));
+      keys.slice(STREAM_URL_MAX).forEach((k) => { delete cache[k]; });
+    }
+    saveStreamUrlCache(cache);
+    return true;
+  }
+
+  // 유효 기간이 남은 저장된 오디오 URL — 있으면 네트워크 조회 없이 즉시 재생한다
+  function cachedStreamUrl(videoId) {
+    if (!videoId) return null;
+    const cache = loadStreamUrlCache();
+    const hit = cache[videoId];
+    if (!hit || !hit.url) return null;
+    if (!hit.exp || Date.now() > hit.exp - STREAM_URL_MARGIN_MS) {
+      delete cache[videoId];                       // 만료·임박 — 버리고 다시 받게 한다
+      saveStreamUrlCache(cache);
+      return null;
+    }
+    return hit;
+  }
+
+  function expireStreamUrl(videoId) {
+    const cache = loadStreamUrlCache();
+    if (!cache[videoId]) return;
+    delete cache[videoId];
+    saveStreamUrlCache(cache);
+  }
+
+  /* =========================================================
+     ⚡ 인스턴스 응답 속도 기록 — 가장 빠른 인스턴스부터 레이스한다
+     ========================================================= */
+  const INST_STATS_KEY = 'pickleMusic.inststats.v1';
+  const INST_STATS_MAX = 60;
+
+  function loadInstStats() {
+    try {
+      const raw = localStorage.getItem(INST_STATS_KEY);
+      const d = raw ? JSON.parse(raw) : null;
+      return (d && typeof d === 'object') ? d : {};
+    } catch (_) { return {}; }
+  }
+
+  // 인스턴스별 성공/실패 횟수와 평균 응답 속도(지수이동평균)를 저장한다
+  function noteInstStats(inst, ms, ok) {
+    if (!inst) return;
+    const stats = loadInstStats();
+    const cur = stats[inst] || { ok: 0, fail: 0, ms: 0 };
+    if (ok) { cur.ok += 1; cur.ms = cur.ms ? Math.round(cur.ms * 0.7 + ms * 0.3) : Math.round(ms); }
+    else cur.fail += 1;
+    cur.at = Date.now();
+    stats[inst] = cur;
+    const keys = Object.keys(stats);
+    if (keys.length > INST_STATS_MAX) {
+      keys.sort((a, b) => (stats[b].at || 0) - (stats[a].at || 0));
+      keys.slice(INST_STATS_MAX).forEach((k) => { delete stats[k]; });
+    }
+    try { localStorage.setItem(INST_STATS_KEY, JSON.stringify(stats)); } catch (_) {}
+  }
+
+  function instHost(u) { const m = String(u || '').match(/^https?:\/\/([^/]+)/i); return m ? m[1].toLowerCase() : ''; }
+
+  // 이 URL이 우리 인스턴스 것인지 — 맞으면 인스턴스 원본 주소를 돌려준다
+  function knownInstOf(url) {
+    const h = instHost(url);
+    if (!h) return '';
+    const all = serverList('piped').concat(serverList('invidious'));
+    for (const inst of all) { if (instHost(inst) === h) return inst; }
+    return '';
+  }
+
+  // 기록을 보고 빠르고 잘 되는 인스턴스부터 줄세운다 (기록 없는 것은 중간쯤)
+  function topInstances(list, count) {
+    const stats = loadInstStats();
+    const score = (inst) => {
+      const st = stats[inst];
+      if (!st) return 1000;
+      const n = (st.ok || 0) + (st.fail || 0);
+      const rate = n ? (st.ok || 0) / n : 0.5;
+      return (st.ms || 800) / Math.max(0.2, rate);
+    };
+    return (list || []).slice().sort((a, b) => score(a) - score(b)).slice(0, Math.max(1, count || 3));
+  }
+
+  // core 가 쓰는 fetchJson — 인스턴스 응답 속도를 기록해 다음 조회에 쓴다
+  function coreFetchJson(url, ms) {
+    const inst = knownInstOf(url);
+    if (!inst) return fetchJson(url, ms);
+    const t0 = Date.now();
+    return fetchJson(url, ms).then(
+      (v) => { noteInstStats(inst, Date.now() - t0, true); return v; },
+      (e) => { noteInstStats(inst, Date.now() - t0, false); throw e; }
+    );
   }
 
   // 찾은 영상 ID를 곡에 붙이고 플레이리스트 사본에도 반영한다.
@@ -2383,18 +2517,45 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     });
   }
 
+  const STREAM_LOOKUP_MS = 900;   // 인스턴스별 하드 타임아웃 — 죽은 서버에서 질질 길지 않게
+
+  // 스트림 조회용 ctx: 기록된 속도순으로 가장 빠른 인스턴스 3개만 병렬 레이스한다
+  function streamCtx(opts) {
+    const o = opts || {};
+    const ctx = resolveCtx();
+    if (o.streamBudget) { ctx.streamBudget = o.streamBudget; ctx.budget = Math.min(ctx.budget, o.streamBudget + 2000); }
+    if (o.perTimeout) ctx.perTimeout = Math.min(ctx.perTimeout, o.perTimeout);
+    if (o.ranked) {
+      ctx.piped = topInstances(serverList('piped'), 3);
+      ctx.invidious = topInstances(serverList('invidious'), 3);
+      ctx.perTimeout = Math.min(ctx.perTimeout, STREAM_LOOKUP_MS);
+      ctx.ranked = true;
+    }
+    return ctx;
+  }
+
   async function fetchStreamsFor(videoId, opts) {
     if (!videoId) return [];
     const hit = cachedStreams(videoId);
     if (hit) return hit;
     const force = !!(opts && opts.force);
     if (!state.settings.preferAudio && !force) return [];
-    const ctx = resolveCtx();
-    if (opts && opts.streamBudget) { ctx.streamBudget = opts.streamBudget; ctx.budget = Math.min(ctx.budget, opts.streamBudget + 2000); }
-    if (opts && opts.perTimeout) ctx.perTimeout = Math.min(ctx.perTimeout, opts.perTimeout);
+    const ctx = streamCtx(opts);
     let streams = [];
     try { streams = await core().collectStreams(videoId, ctx); } catch (_) { streams = []; }
-    if (streams && streams.length) streamCache[videoId] = { at: Date.now(), streams: streams };
+    // 가장 빠른 3개가 모두 죽었으면 전체 목록으로 한 번 더 (느리게라도)
+    if ((!streams || !streams.length) && ctx.ranked) {
+      const full = streamCtx({ streamBudget: opts && opts.streamBudget, perTimeout: 3000 });
+      try { streams = await core().collectStreams(videoId, full); } catch (_) { streams = []; }
+    }
+    if (streams && streams.length) {
+      streamCache[videoId] = { at: Date.now(), streams: streams };
+      const best = streams[0];
+      if (best && best.url) {
+        persistStreamUrl(videoId, best);   // 영구 캐시에도 저장 — 다음엔 0ms 재생
+        preloadQueueAudio(state.queue.slice(0, 2));   // 도착한 만큼 선로딩 풀도 채운다
+      }
+    }
     return streams || [];
   }
 
@@ -2437,6 +2598,9 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     }
     srcType = 'stream';
     streamInfo = { url: stream.url, inst: stream.inst, mime: stream.mime, bitrate: stream.bitrate, local: !!stream.local };
+    // 검증된(실제로 열린) 주소는 영구 캐시에 — 다음 재생은 네트워크 조회 없이 0ms
+    const vid = track ? (track.yt || ((state.ytCache[ytKeyOf(track)] || {}).id || '')) : '';
+    if (vid) persistStreamUrl(vid, stream);
     try { await audio.play(); } catch (_) { /* 자동재생 차단 — 사용자가 ▶를 누르면 재생됩니다 */ }
     if (token !== srcToken) return false;
     setPlaying(!audio.paused);
@@ -2465,6 +2629,7 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
       });
       if (token !== srcToken) return false;
       if (!ok) { setPlaying(false); return false; }
+      if (engine !== 'yt') return false;   // 오디오 스트림이 먼저 이겼으면 YouTube로 바꾸지 않는다
       srcType = 'yt';
       setPlaying(true);
       startTicker();
@@ -2647,7 +2812,8 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     if (!track || track.local) return;
     const vid = track.yt || ((state.ytCache[ytKeyOf(track)] || {}).id || '');
     if (!vid) return;
-    const list = cachedStreams(vid);
+    const hit = cachedStreamUrl(vid);          // 영구 캐시를 먼저 본다
+    const list = hit ? [hit] : cachedStreams(vid);
     const url = list && list[0] && list[0].url;
     if (!url) return;
     if (nextAudio.src === url) return;
@@ -2656,6 +2822,92 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
       nextAudio.src = url;
       nextAudio.load();
     } catch (_) {}
+    // nextAudio 하나로는 '다음 곡 + 그다음'을 못 담으니 풀도 함께 채운다
+    preloadQueueAudio(state.queue.slice(0, 2).concat([track]));
+  }
+
+  /* =========================================================
+     ⚡ 0ms 즉시 재생 — 영구 캐시에 유효한 audioUrl이 저장된 곡은
+       네트워크 조회 없이 곧바로 <audio>를 튼다
+     ========================================================= */
+  function tryInstantPlay(track, vid, token) {
+    const hit = cachedStreamUrl(vid);
+    if (!hit || !hit.url || (track && track.local)) return false;
+    engine = 'html5';
+    srcType = 'stream';
+    streamInfo = { url: hit.url, inst: hit.inst || '', mime: hit.mime || 'audio/mp4', bitrate: hit.bitrate || 0, local: false };
+    audioTrialActive = true;
+    audio.src = hit.url;
+    audio.volume = state.settings.muted ? 0 : state.settings.volume;
+    const onErr = () => {
+      audioTrialActive = false;
+      if (token !== srcToken) return;
+      expireStreamUrl(vid);                  // 삭은 주소는 버린다
+      startFastPlay(track, vid, token);      // 레이스·YouTube 경로로 다시 시도
+    };
+    audio.addEventListener('error', onErr);
+    try {
+      audio.play().then(() => {
+        audioTrialActive = false;
+        audio.removeEventListener('error', onErr);
+        if (token !== srcToken) return;
+        setPlaying(!audio.paused);
+        startTicker();
+        updateProgressUI();
+        renderLyricsMode();
+        setSourceBadge('playing');
+        showSrcNote(null);
+      }, () => { audioTrialActive = false; });
+    } catch (_) { audioTrialActive = false; }
+    return true;
+  }
+
+  // YouTube IFrame을 0ms에 병렬로 준비 — 먼저 소리 나는 쪽을 채택한다
+  function kickYouTube(track, videoId, token) {
+    return tryYouTube(track, videoId, token).catch(() => false);
+  }
+
+  // 스트림이 먼저 소리를 내면 병렬로 열어 둔 YouTube를 조용히 거둔다
+  function stopParallelYt(ytJob) {
+    Promise.resolve(ytJob).then(() => {
+      if (engine === 'html5' && ytPlayer && ytReady) { try { ytPlayer.stopVideo(); } catch (_) {} }
+    });
+  }
+
+  /* =========================================================
+     ⚡ <audio preload="auto"> 선로딩 풀 — 다음 곡 + 큐 상위 곡을
+       미리 버퍼링해 곡 전환·클릭 때 대기 시간을 없앤다
+     ========================================================= */
+  const PRELOAD_POOL_MAX = 3;
+  const preloadPool = [];
+
+  function preloadQueueAudio(tracks) {
+    const seen = [];
+    for (const t of (tracks || [])) {
+      if (!t || t.local) continue;
+      if (seen.some((u) => u && u.uid === t.uid)) continue;
+      seen.push(t);
+    }
+    for (const t of seen) {
+      if (preloadPool.length >= PRELOAD_POOL_MAX) break;
+      const vid = t.yt || ((state.ytCache[ytKeyOf(t)] || {}).id || '');
+      if (!vid) continue;
+      const hit = cachedStreamUrl(vid);
+      const info = hit || ((cachedStreams(vid) || [])[0] || null);
+      const url = info && info.url;
+      if (!url) continue;
+      if (audio.src === url || nextAudio.src === url) continue;
+      if (preloadPool.some((a) => a && a.__src === url)) continue;
+      try {
+        const a = new Audio();
+        a.preload = 'auto';
+        a.muted = true;
+        a.__src = url;
+        a.src = url;
+        a.load();
+        preloadPool.push(a);
+      } catch (_) {}
+    }
   }
 
   function prefetchUpcoming(track) {
@@ -2663,6 +2915,7 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     const next = upcomingTracks(track, 2);
     schedulePrefetch(next);
     if (next[0]) { prefetchTrack(next[0], 600); warmNextAudio(next[0]); }
+    preloadQueueAudio(next.concat(state.queue.slice(0, 2)));
   }
 
   // 앱을 열자마자 재생리스트 앞쪽 곡들의 스트림을 조용히 받아 둔다 → 첫 ▶가 곧바로 소리를 낸다
@@ -2676,10 +2929,14 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
       .filter((t, i, arr) => arr.findIndex((x) => x && t && x.uid === t.uid) === i)
       .slice(0, 5);
     list.forEach((t, n) => prefetchTrack(t, 300 + n * 700));
+    preloadQueueAudio(list);
   }
 
-  /* 영상 ID를 아는 곡의 빠른 재생 — Piped 대기 없이 바로 소리부터 낸다. */
+  /* 영상 ID를 아는 곡의 빠른 재생 — 0ms 영구 캐시 → 메모리 캐시 → 병렬 레이스 */
   async function startFastPlay(track, vid, token) {
+    // (0) 영구 캐시: 유효한 audioUrl이 저장된 곡은 네트워크 조회 없이 0ms 즉시 재생
+    if (cachedStreamUrl(vid) && tryInstantPlay(track, vid, token)) { prefetchUpcoming(track); return; }
+
     const embeddable = isRemoteHttp;
     const cached = cachedStreams(vid);
     const plan = planFastPlay({
@@ -2689,7 +2946,7 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
       preferAudio: !!state.settings.preferAudio
     });
 
-    // (1) 이미 검증된 오디오 스트림이 있으면 즉시 (0.3초 목표)
+    // (1) 이 세션에서 검증된 오디오 스트림이 있으면 즉시 (0.3초 목표)
     if (plan.mode === 'cached-stream') {
       if (await tryStreamList(cached, track, token, 2, plan.audioWaitMs)) { prefetchUpcoming(track); return; }
       if (token !== srcToken) return;
@@ -2707,21 +2964,27 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
 
     if (!embeddable) { await startPreview(track, ['embed-blocked'], token); return; }
 
-    // (3) http(s): 스트림은 백그라운드로 받아 두고, '오디오 스트림 우선'이면 최대 700ms만 레이스
-    const streamJob = fetchStreamsFor(vid, { streamBudget: 7000 });
+    // (3) http(s): YouTube IFrame을 0ms에 병렬로 준비하고, 스트림은 기록된 가장 빠른
+    //     인스턴스 3개만 700ms 레이스 — 먼저 소리 나는 쪽을 채택한다
+    const streamJob = fetchStreamsFor(vid, { streamBudget: 7000, ranked: true });
+    const ytJob = kickYouTube(track, vid, token);
     if (plan.mode === 'race-then-youtube') {
       const quick = await withTimeout(streamJob, plan.streamRaceMs, null);
       if (token !== srcToken) return;
-      if (quick && quick.length) {
-        if (await tryStreamList(quick, track, token, 1, plan.audioWaitMs)) { prefetchUpcoming(track); return; }
-        if (token !== srcToken) return;
+      if (quick && quick.length && await tryStreamList(quick, track, token, 1, plan.audioWaitMs)) {
+        stopParallelYt(ytJob);   // 스트림이 이겼으면 병렬로 열어 둔 YouTube를 거둔다
+        prefetchUpcoming(track); return;
       }
+      if (token !== srcToken) return;
     }
 
-    // (4) 미리 예열해 둔 YouTube IFrame으로 즉시 재생
-    const ok = await tryYouTube(track, vid, token);
+    // (4) 먼저 준비된 YouTube IFrame으로 즉시 재생
+    const ok = await ytJob;
     if (token !== srcToken) return;
     if (ok) { prefetchUpcoming(track); return; }
+
+    // (4.5) 병렬 레이스에서 오디오 스트림이 이미 소리를 내고 있으면 그대로 둔다
+    if (engine === 'html5' && !audio.paused) { prefetchUpcoming(track); return; }
 
     // (5) YouTube가 막혔을 때: 준비해 둔 스트림 → 30초 미리듣기
     const streams = await withTimeout(streamJob, 3000, []);
@@ -5043,6 +5306,12 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     planFastPlay, startFastPlay, knownVideoId, cachedStreams, withTimeout, upcomingTracks,
     prefetchUpcoming, prefetchIdle, schedulePrefetch, renderMiniPlayer, updateMiniPlayIcon,
     prefetchTrack, warmNextAudio, updateSheetToggle, scheduleRemoval, cancelPendingRemoval,
+    parseUrlExpire, persistStreamUrl, cachedStreamUrl, expireStreamUrl,
+    noteInstStats, topInstances, knownInstOf, streamCtx, coreFetchJson,
+    tryInstantPlay, kickYouTube, stopParallelYt, preloadQueueAudio,
+    STREAM_URL_CACHE_KEY, INST_STATS_KEY, STREAM_LOOKUP_MS,
+    get preloadCount() { return preloadPool.length; },
+    get preloadInfo() { return preloadPool.map((a) => ({ src: (a && (a.__src || a.src)) || '', preload: (a && a.preload) || '' })); },
     PENDING_DELETE_MS, beginPendingRemoval: scheduleRemoval,
     get pendingRemoval() { return pendingRemoval; },
     setupManifest, prewarmYouTube, updatePositionState,
