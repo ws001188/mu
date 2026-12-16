@@ -11,7 +11,7 @@
 <meta name="application-name" content="픽클 뮤직">
 <meta name="description" content="곡을 검색해 플레이리스트에 담고, 가사를 보며 듣는 음악 감상 웹앱">
 <!-- 새 빌드 감지용 버전 표식: index.html과 APP_BUILD_VERSION이 다르면 새 판이 올라온 것 -->
-<meta name="app-build" content="2026-12-16.3">
+<meta name="app-build" content="2026-12-16.4">
 <title>픽클 뮤직 · 음악 감상</title>
 <style>
 :root{
@@ -259,7 +259,10 @@ body.sheet-open .sheet{display:block}
 }
 .np-artist{font-size:13.5px;color:var(--muted);margin:0;line-height:1.45;word-break:break-word}
 .np-artist b{color:#1f2937;font-weight:650}
-.np-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:-2px}
+.np-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:-2px;align-items:center}
+.icon-btn.np-more{width:38px;height:38px;border-radius:50%;background:#f1f5f9;border:0;color:#475569;display:grid;place-items:center}
+.icon-btn.np-more svg{width:18px;height:18px;fill:currentColor}
+.icon-btn.np-more:active{transform:scale(.95)}
 .btn.add-toggle{
   height:38px;padding:0 16px;border-radius:999px;gap:7px;
   background:var(--accent);color:#fff;border:1px solid transparent;
@@ -296,10 +299,6 @@ body.sheet-open .sheet{display:block}
 #btnPlay:hover{filter:brightness(1.04)}
 #btnPlay:active{transform:scale(.94)}
 #btnPlay svg{width:25px;height:25px;fill:#fff}
-.volume-row{display:flex;align-items:center;gap:9px;color:var(--faint)}
-.volume-row .icon-btn{width:30px;height:30px;border-radius:50%;background:#f4f6f9;border:0;color:#475569}
-.volume-row .icon-btn svg{width:17px;height:17px}
-.volume-row input[type=range]{flex:1}
 
 /* range */
 input[type=range]{
@@ -320,51 +319,54 @@ input[type=range]:hover::-webkit-slider-thumb,input[type=range]:focus-visible::-
 input[type=range]::-moz-range-track{height:4px;border-radius:99px;background:rgba(17,24,39,.14)}
 input[type=range]::-moz-range-progress{height:4px;border-radius:99px;background:var(--text)}
 input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:var(--text)}
-#vol::-webkit-slider-runnable-track{
-  background:linear-gradient(90deg,var(--accent) 0%,var(--accent) var(--p,90%),rgba(17,24,39,.14) var(--p,90%),rgba(17,24,39,.14) 100%);
-}
-#vol::-moz-range-progress{background:var(--accent)}
 @media (hover:none){
   input[type=range]::-webkit-slider-thumb{opacity:1;width:14px;height:14px;margin-top:-5px}
 }
 
 /* ---------- lyrics ---------- */
-.lyrics-card{padding:14px 12px 6px;display:flex;flex-direction:column;min-height:0;background:#fff}
-.lyrics-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;padding:0 2px}
-.lyrics-head h2{font-size:15px;letter-spacing:-.02em;color:var(--text);margin:0;font-weight:800;display:flex;align-items:center;gap:6px}
-.lyr-tools{display:flex;gap:6px;align-items:center}
+/* 가사 카드는 시트 안에서 절대 눌리지 않는다(예전엔 높이가 149px까지 줄어
+   마지막 줄과 출처 줄이 겹치고 잘렸다) — 넘치는 부분은 시트가 스크롤한다. */
+.lyrics-card{padding:12px 12px 8px;display:flex;flex-direction:column;min-width:0;background:#fff;flex:0 0 auto}
+.lyrics-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;padding:0 2px;flex:0 0 auto}
+.lyrics-head h2{font-size:15px;letter-spacing:-.02em;color:var(--text);margin:0;font-weight:800;display:flex;align-items:center;gap:6px;min-width:0}
+.lyr-tools{display:flex;gap:6px;align-items:center;flex-shrink:0}
 .lyr-tools .icon-btn{width:30px;height:30px;border-radius:50%;background:#f4f6f9;border:0;color:#475569}
 .lyr-tools .icon-btn svg{width:15px;height:15px}
+.lyr-tools .icon-btn[aria-pressed="false"]{color:var(--faint);background:#f8fafc}
 .lyrics{
-  position:relative;
-  height:min(46vh,380px);
+  position:relative;flex:0 0 auto;
+  height:clamp(240px,40vh,380px);
   overflow-y:auto;overscroll-behavior:contain;
-  padding:8px 2px 42%;
+  padding:6px 2px 0;
   scroll-behavior:smooth;
-  -webkit-mask-image:linear-gradient(180deg,transparent,#000 10%,#000 88%,transparent);
-  mask-image:linear-gradient(180deg,transparent,#000 10%,#000 88%,transparent);
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 20px,#000 calc(100% - 20px),transparent 100%);
+  mask-image:linear-gradient(180deg,transparent 0,#000 20px,#000 calc(100% - 20px),transparent 100%);
 }
-.lyrics.free{height:auto;max-height:min(46vh,380px);padding-bottom:16px;-webkit-mask-image:none;mask-image:none}
+/* 마지막 소절도 화면 가운데까지 올라올 수 있게 뒤에 여백을 둔다 (%는 박스 높이 기준) */
+.lyrics::after{content:'';display:block;height:42%;min-height:32px}
+.lyrics.free{height:auto;max-height:clamp(200px,40vh,360px);padding:4px 2px 6px;-webkit-mask-image:none;mask-image:none}
+.lyrics.free::after{display:none}
 .line{
-  padding:6px 10px;margin:1px 0;border-radius:8px;
-  color:#94a3b8;font-size:18px;font-weight:700;line-height:1.4;letter-spacing:-.02em;
+  padding:7px 10px;margin:2px 0;border-radius:10px;
+  color:#94a3b8;font-size:18px;font-weight:700;line-height:1.42;letter-spacing:-.02em;
   transition:color .22s,background .22s;
   cursor:pointer;
+  word-break:keep-all;overflow-wrap:anywhere;
 }
 .line:hover{color:#475569}
 .line.active{
   color:var(--text);font-weight:800;
-  background:transparent;
+  background:var(--accent-soft);
   box-shadow:none;
   transform:none;
 }
 .line.active .tstamp{color:var(--accent-deep)}
 .line .tstamp{display:none;font-size:10px;color:var(--faint);font-variant-numeric:tabular-nums;margin-right:8px}
-.lyr-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;height:100%;min-height:150px;text-align:center;color:var(--faint);font-size:13px;line-height:1.6}
+.lyr-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;height:100%;min-height:180px;padding:8px 4px;text-align:center;color:var(--faint);font-size:13px;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
 .lyr-empty .big{font-size:30px;line-height:1}
 .lyr-links{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:100%}
 .lyr-links a.btn{display:inline-flex;align-items:center;text-decoration:none}
-.lyr-hint{font-size:11px;color:var(--faint);line-height:1.5}
+.lyr-hint{font-size:11px;color:var(--faint);line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
 .lyr-edit{display:flex;flex-direction:column;gap:7px;width:100%;max-width:420px;text-align:left}
 .lyr-edit[hidden]{display:none}
 .lyr-edit textarea{
@@ -381,7 +383,9 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
   font-size:12px;line-height:1.5;color:#5b21b6;
 }
 .lyr-note svg{width:14px;height:14px;fill:currentColor;flex-shrink:0;margin-top:1px}
-.lyr-foot{display:flex;justify-content:space-between;gap:8px;font-size:10.5px;color:var(--faint);padding:6px 2px 8px;border-top:1px solid var(--line);margin-top:6px}
+.lyr-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0;font-size:10.5px;color:var(--faint);padding:7px 2px 2px;border-top:1px solid var(--line);margin-top:8px;flex:0 0 auto}
+.lyr-foot #lyrMeta{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lyr-foot #lyrSource{flex-shrink:0;white-space:nowrap}
 
 /* ---------- panels / lists ---------- */
 .panel{display:flex;flex-direction:column;gap:10px}
@@ -963,7 +967,10 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
         <div class="np-acts">
           <button class="btn add-toggle" id="btnSheetToggle" type="button" aria-pressed="false" aria-label="재생리스트에 담기">
             <span id="btnSheetToggleIco" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5z"/></svg></span>
-            <span id="btnSheetToggleLabel">+ 재생리스트 담기</span>
+            <span id="btnSheetToggleLabel">재생리스트에 담기</span>
+          </button>
+          <button class="icon-btn np-more" id="btnNpMore" type="button" aria-label="곡 정보" title="곡 정보 · 가사 편집">
+            <svg viewBox="0 0 24 24"><path d="M6 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm6 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm6 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>
           </button>
         </div>
         <div class="src-note hidden" id="srcNote"></div>
@@ -986,15 +993,6 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
           </button>
           <button class="ctl small" id="btnRepeat" type="button" aria-label="반복" title="반복: 꺼짐">
             <svg viewBox="0 0 24 24"><path d="M7 7h10a4 4 0 0 1 4 4v1h-2v-1a2 2 0 0 0-2-2H7v3L3 8l4-4v3zm10 10H7a4 4 0 0 1-4-4v-1h2v1a2 2 0 0 0 2 2h10v-3l4 4-4 4v-3z"/></svg>
-          </button>
-        </div>
-        <div class="volume-row">
-          <button class="icon-btn" id="btnMute" type="button" aria-label="음소거" title="음소거">
-            <svg viewBox="0 0 24 24" id="icoVol"><path d="M4 9h3l4-3.5v13L7 15H4V9zm11.5-2.4a6 6 0 0 1 0 10.8v-2.2a3.8 3.8 0 0 0 0-6.4V6.6zM15 3.5a9 9 0 0 1 0 17v-2.2a6.8 6.8 0 0 0 0-12.6V3.5z"/></svg>
-          </button>
-          <input type="range" id="vol" min="0" max="100" value="90" step="1" aria-label="볼륨">
-          <button class="icon-btn" id="btnNpMore" type="button" aria-label="곡 정보" title="곡 정보 · 가사 편집">
-            <svg viewBox="0 0 24 24"><path d="M6 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm6 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm6 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>
           </button>
         </div>
       </div>
@@ -1083,7 +1081,9 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
      ========================================================= */
   const LS_KEY = 'pickleMusic.v1';
   // 이 빌드의 버전 — 서버 index.html 의 <meta name="app-build"> 와 다르면 새 판이 올라온 것
-  const APP_BUILD_VERSION = '2026-12-16.3';
+  const APP_BUILD_VERSION = '2026-12-16.4';
+  // 사운드 UI는 없다 — 늘 100%로 재생하고 기기 볼륨 키로 맞춘다
+  const PLAY_VOLUME = 1;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const ICON_PLAY = 'M8 5.2v13.6L19 12 8 5.2z';
@@ -1808,7 +1808,7 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     recent: [],
     results: [],
     settings: {
-      shuffle: false, repeat: 'off', volume: 0.9, muted: false, follow: true,
+      shuffle: false, repeat: 'off', volume: PLAY_VOLUME, muted: false, follow: true,
       autoFull: true,        // 자동 음원 찾기
       preferAudio: true,     // 오디오 스트림(백그라운드 재생) 우선
       ytApiKey: '',          // YouTube Data API v3 키(선택)
@@ -1826,7 +1826,9 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
   let playing = false;
   let srcToken = 0;
   let audioTrialActive = false;
+  let audioSrcToken = -1;     // <audio>에 넣어 둔 소스가 속한 곡 토큰(지난 곡·지난 시도의 오류를 걸러 낸다)
   let streamInfo = null;
+  let userPaused = false;     // 사용자가 직접 일시정지했는가 — 자동 복구를 할지 가르는 기준
   const streamCache = {};     // videoId → {at, streams}
   const prefetching = {};     // videoId → 백그라운드 프리페치 진행 중
   const STREAM_TTL_MS   = 5 * 60 * 1000;   // 검증된 스트림 캐시 유효 시간
@@ -2075,8 +2077,7 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
         state.settings = Object.assign(state.settings, {
           shuffle: !!d.settings.shuffle,
           repeat: ['off', 'all', 'one'].includes(d.settings.repeat) ? d.settings.repeat : 'off',
-          volume: typeof d.settings.volume === 'number' ? Math.min(1, Math.max(0, d.settings.volume)) : 0.9,
-          muted: !!d.settings.muted,
+          volume: PLAY_VOLUME, muted: false,
           follow: d.settings.follow !== false,
           autoFull: d.settings.autoFull !== false,
           preferAudio: d.settings.preferAudio !== false,
@@ -2163,6 +2164,8 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
   let ytPlayer = null, ytReady = false, ytApiPromise = null, ytWaitResolve = null, ytErrorAt = 0;
   let ytAttempt = null;   // 재생 사다리에서 쓰는 1회 시도 상태
   let lastYtErr = 0;
+  let ytPlaying = false;  // YouTube가 지금 실제로 소리를 내고 있는가
+  let ytJobToken = -1;    // 지금 유효한 YouTube 재생 시도의 곡 토큰
 
   function loadYTApi() {
     if (window.YT && window.YT.Player) return Promise.resolve();
@@ -2196,7 +2199,7 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
           events: {
             onReady: () => {
               ytReady = true;
-              try { ytPlayer.setVolume(Math.round((state.settings.muted ? 0 : state.settings.volume) * 100)); } catch (_) {}
+              try { ytPlayer.setVolume(Math.round(PLAY_VOLUME * 100)); } catch (_) {}
               // 화면에 보이지 않는 오디오 전용 플레이어 — 탭 이동·낭독 대상에서도 뺀다
               try {
                 const el = document.getElementById('ytHost');
@@ -2233,12 +2236,58 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     try { a.resolve(ok); } catch (_) {}
   }
 
+  /* 병렬 재생의 패자(진 쪽)가 늦게 보내는 상태·오류 이벤트는 화면에 반영하지 않는다.
+     — 이미 오디오 스트림이 소리를 내고 있으면 YouTube 상태·오류는 조용히 무시한다.
+     — 문구('재생할 수 없습니다')는 모든 길이 실패하고 실제로 아무 소리도 없을 때만,
+       사다리가 끝날 시간(FAIL_MSG_DELAY_MS)을 기다린 뒤에 보인다. */
+  function audioSounding() {
+    try {
+      if (engine !== 'html5' || !audio.src) return false;
+      if (audio.error || audio.ended) return false;
+      return !audio.paused;
+    } catch (_) { return false; }
+  }
+  function isSounding() { return audioSounding() || !!ytPlaying; }
+  // 사다리에서 지난 곡의 늦은 콜백인가
+  function staleSrc(token) { return token != null && token !== srcToken; }
+
+  // 실패 문구는 바로 띄우지 않는다 — 다른 경로가 곧 소리를 낼 수 있어서
+  const FAIL_MSG_DELAY_MS = 1200;
+  let failMsgTimer = null;
+  function cancelFailureNote() { if (failMsgTimer) { clearTimeout(failMsgTimer); failMsgTimer = null; } }
+  function notePlaybackFailure(msg) {
+    cancelFailureNote();
+    const token = srcToken;
+    failMsgTimer = setTimeout(() => {
+      failMsgTimer = null;
+      if (token !== srcToken) return;   // 그사이 곡이 바뀜
+      if (isSounding()) return;         // 그사이 다른 경로가 소리를 냄 → 문구 없음
+      toast(msg, 'err');
+      setPlaying(false);
+      stopTicker();
+    }, FAIL_MSG_DELAY_MS);
+  }
+
   function onYTState(e) {
     const s = e && e.data;
-    if (s === 1) { setPlaying(true); startTicker(); ytAttemptFinish(true); releaseYTWait(); }
-    else if (s === 2) { setPlaying(false); stopTicker(); }
+    const stale = ytJobToken !== srcToken;
+    if (s === 1) {
+      ytPlaying = true;
+      if (stale || engine !== 'yt') { ytAttemptFinish(true); releaseYTWait(); return; }  // 오디오가 이겼으면 표시를 바꾸지 않는다
+      setPlaying(true); startTicker(); ytAttemptFinish(true); releaseYTWait();
+    }
+    else if (s === 2) {
+      ytPlaying = false;
+      if (stale || engine !== 'yt') return;
+      setPlaying(false); stopTicker();
+    }
     else if (s === 3) { ytAttemptFinish(true); releaseYTWait(); }
-    else if (s === 0) { releaseYTWait(); setPlaying(false); onEnded(); }
+    else if (s === 0) {
+      ytPlaying = false;
+      releaseYTWait();
+      if (stale || engine !== 'yt') return;
+      setPlaying(false); onEnded();
+    }
   }
 
   const YT_ERR = {
@@ -2251,14 +2300,16 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
 
   function onYTError(e) {
     const code = e && e.data;
+    const stale = ytJobToken !== srcToken;
+    const otherSounding = audioSounding();     // 소리는 나는데 YouTube만 실패한 경우
     ytErrorAt = Date.now();
     lastYtErr = Number(code) || 0;
     const msg = YT_ERR[code] || '이 영상을 재생할 수 없어요.';
     releaseYTWait();
     ytAttemptFinish(false);
-    showYTOverlay(msg);
-    setPlaying(false);
-    stopTicker();
+    ytPlaying = false;
+    if (stale || otherSounding) return;        // 지난 곡·이미 소리가 나는 중 → 문구도 상태 변경도 없음
+    notePlaybackFailure(msg);
   }
 
   // 영상 창이 없으므로 재생 오류는 알림(toast)으로만 알린다.
@@ -2305,21 +2356,17 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     else if (engine === 'html5') { try { audio.currentTime = Math.max(0, t); } catch (_) {} }
     updateProgressUI();
   }
+  // 사운드(볼륨·음소거·이퀄라이저) 설정 UI는 없다 — 기기 볼륨 키로 조절하고
+  // 앱은 항상 100%로 재생한다(브라우저가 백그라운드에서도 그대로 재생하도록).
   function applyVolume() {
-    const v = state.settings.muted ? 0 : state.settings.volume;
-    if (engine === 'yt' && ytPlayer) { try { ytPlayer.setVolume(Math.round(v * 100)); } catch (_) {} }
-    audio.volume = v;
-    const vol = $('#vol');
-    if (vol) { vol.value = Math.round(state.settings.volume * 100); vol.style.setProperty('--p', state.settings.volume * 100 + '%'); }
-    const mute = $('#btnMute');
-    if (mute) mute.classList.toggle('on', state.settings.muted);
-    const p = state.settings.muted ? 'M4 9h3l4-3.5v13L7 15H4V9zm11.5 6.1 2.1 2.1 1.4-1.4-2.1-2.1 2.1-2.1-1.4-1.4-2.1 2.1-2.1-2.1-1.4 1.4 2.1 2.1-2.1 2.1 1.4 1.4 2.1-2.1z' : 'M4 9h3l4-3.5v13L7 15H4V9zm11.5-2.4a6 6 0 0 1 0 10.8v-2.2a3.8 3.8 0 0 0 0-6.4V6.6zM15 3.5a9 9 0 0 1 0 17v-2.2a6.8 6.8 0 0 0 0-12.6V3.5z';
-    const ico = $('#icoVol');
-    if (ico) ico.innerHTML = '<path d="' + p + '"/>';
+    try { audio.volume = PLAY_VOLUME; } catch (_) {}
+    try { nextAudio.volume = PLAY_VOLUME; } catch (_) {}
+    if (engine === 'yt' && ytPlayer) { try { ytPlayer.setVolume(Math.round(PLAY_VOLUME * 100)); } catch (_) {} }
   }
 
   function setPlaying(v) {
     playing = !!v;
+    if (playing) cancelFailureNote();   // 소리가 났으니 대기 중인 실패 문구는 버린다
     const ico = $('#icoPlay');
     if (ico) ico.innerHTML = '<path d="' + (playing ? ICON_PAUSE : ICON_PLAY) + '"/>';
     const btn = $('#btnPlay');
@@ -2376,6 +2423,7 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     if (!engine) return;
     const t = engineTime();
     const d = engineDuration();
+    watchProgress(t);
     let pct = 0;
     if (d > 0) pct = Math.min(100, Math.max(0, (t / d) * 100));
     if (!seekDragging && d > 0) {
@@ -2427,7 +2475,128 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch (_) {}
     if (ytPlayer && ytReady) { try { ytPlayer.stopVideo(); } catch (_) {} }
     engine = null;
+    ytPlaying = false;
+    audioSrcToken = -1;
+    cancelFailureNote();
+    resetRecover();
     stopTicker();
+  }
+
+  /* =========================================================
+     백그라운드 재생 보호
+     — 소리는 순수 <audio> 엘리먼트만 쓴다(웹 오디오 그래프 없음) → 앱을 내려도 계속 재생
+     — YouTube IFrame은 모바일 백그라운드에서 브라우저가 멈추므로 캐시된
+       <audio> 스트림이 있으면 백그라운드로 갈 때 조용히 갈아탄다
+     — 진행이 멈추면(사용자 일시정지가 아닐 때) 스스로 이어 붙인다
+     ========================================================= */
+  const STALL_RECOVER_MS = 7000;    // 진행이 이만큼 멈춰 있으면 복구 시작
+  const RECOVER_MIN_GAP_MS = 3000;  // 복구 시도 사이 최소 간격
+  const RECOVER_MAX_TRIES = 4;      // 곡 하나당 최대 시도
+
+  let lastProgressAt = 0, lastProgressPos = -1;
+  let lastRecoverAt = 0, recoverTries = 0, recoverUid = '';
+
+  function resetRecover() {
+    lastRecoverAt = 0; recoverTries = 0; recoverUid = '';
+    lastProgressAt = 0; lastProgressPos = -1;
+  }
+
+  // 소리가 저절로 멈췄는지 지켜본다 (tick 에서 매번 호출)
+  function watchProgress(t) {
+    if (engine !== 'html5' || userPaused || !currentTrack) { lastProgressAt = 0; lastProgressPos = -1; return; }
+    if (audio.paused || audio.ended) { lastProgressAt = 0; lastProgressPos = -1; return; }
+    const now = Date.now();
+    if (lastProgressPos < 0 || Math.abs(t - lastProgressPos) > 0.2) { lastProgressPos = t; lastProgressAt = now; return; }
+    if (lastProgressAt && now - lastProgressAt > STALL_RECOVER_MS) {
+      lastProgressAt = now;
+      recoverPlayback('stall');
+    }
+  }
+
+  // 멈춘 재생을 이어 붙인다: 같은/다른 미러 스트림 → 없으면 새로 조회
+  async function recoverPlayback(reason) {
+    if (userPaused || !currentTrack) return false;
+    const now = Date.now();
+    if (recoverUid !== currentTrack.uid) { recoverUid = currentTrack.uid; recoverTries = 0; lastRecoverAt = 0; }
+    if (recoverTries >= RECOVER_MAX_TRIES) return false;
+    if (now - lastRecoverAt < RECOVER_MIN_GAP_MS) return false;
+    lastRecoverAt = now; recoverTries++;
+    const track = currentTrack;
+    const at = engineTime();
+    // YouTube로 재생 중이었다면 플레이어를 다시 눌러 본다
+    if (engine === 'yt' && ytPlayer && ytReady) { try { ytPlayer.playVideo(); return true; } catch (_) {} }
+    if (track.local) return false;
+    const token = srcToken;
+    const vid = track.yt || ((state.ytCache[ytKeyOf(track)] || {}).id || '');
+    if (!vid) return false;
+    const hit = cachedStreamUrl(vid);
+    const urls = [];
+    [ (hit && hit.url ? hit : null) ].concat(cachedStreams(vid) || []).forEach((s) => {
+      if (s && s.url && urls.indexOf(s.url) < 0) urls.push(s.url);
+    });
+    if (!urls.length) {
+      try {
+        const fresh = await fetchStreamsFor(vid, { streamBudget: 5000 });
+        (fresh || []).forEach((s) => { if (s && s.url && urls.indexOf(s.url) < 0) urls.push(s.url); });
+      } catch (_) {}
+      if (token !== srcToken) return false;
+    }
+    for (const url of urls) {
+      if (token !== srcToken) return false;
+      try {
+        audio.src = url;
+        audioSrcToken = token;
+        audio.volume = PLAY_VOLUME;
+        try { audio.load(); } catch (_) {}
+        await audio.play();
+        if (!audio.paused) {
+          engine = 'html5'; srcType = 'stream';
+          if (at > 0.5) { try { audio.currentTime = at; } catch (_) {} }
+          streamInfo = { url: url, inst: (hit && hit.url === url ? hit.inst : '') || '', mime: '', bitrate: 0, local: false };
+          setPlaying(true); startTicker(); updateProgressUI(); renderLyricsMode(); setSourceBadge('playing');
+          lastProgressAt = 0; lastProgressPos = -1;
+          return true;
+        }
+      } catch (_) {}
+    }
+    return false;
+  }
+
+  // 백그라운드로 갈 때 YouTube IFrame → 이미 받아 둔 <audio> 스트림으로 갈아탄다(위치 유지)
+  function switchToAudioInBackground() {
+    if (engine !== 'yt' || !currentTrack || userPaused) return false;
+    const vid = currentTrack.yt || ((state.ytCache[ytKeyOf(currentTrack)] || {}).id || '');
+    if (!vid) return false;
+    const hit = cachedStreamUrl(vid) || ((cachedStreams(vid) || [])[0] || null);
+    if (!hit || !hit.url) return false;
+    const at = engineTime();
+    const token = ++srcToken;
+    const url = hit.url;
+    const prevEngine = engine;
+    try {
+      audio.src = url;
+      audioSrcToken = token;
+      audio.volume = PLAY_VOLUME;
+      try { audio.load(); } catch (_) {}
+    } catch (_) { return false; }
+    const onMeta = () => {
+      try { audio.removeEventListener('loadedmetadata', onMeta); } catch (_) {}
+      if (at > 0.5) { try { audio.currentTime = at; } catch (_) {} }
+    };
+    try { audio.addEventListener('loadedmetadata', onMeta); } catch (_) {}
+    audio.play().then(() => {
+      if (token !== srcToken) return;
+      engine = 'html5'; srcType = 'stream';
+      streamInfo = { url: url, inst: hit.inst || '', mime: hit.mime || '', bitrate: hit.bitrate || 0, local: false };
+      ytPlaying = false;
+      if (ytPlayer && ytReady) { try { ytPlayer.pauseVideo(); } catch (_) {} }
+      setPlaying(true); startTicker(); setSourceBadge('playing');
+    }).catch(() => {
+      if (token !== srcToken) return;
+      engine = prevEngine;    // 바꾸지 못하면 YouTube 그대로 둔다
+      if (ytPlayer && ytReady) { try { ytPlayer.playVideo(); } catch (_) {} }
+    });
+    return true;
   }
 
   /* =========================================================
@@ -2588,7 +2757,8 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     audioTrialActive = true;
     try { audio.pause(); } catch (_) {}
     audio.src = stream.url;
-    audio.volume = state.settings.muted ? 0 : state.settings.volume;
+    audioSrcToken = token;
+    audio.volume = PLAY_VOLUME;
     const ok = await waitAudioReady((opts && opts.wait) || FAST_AUDIO_WAIT);
     audioTrialActive = false;
     if (token !== srcToken) return false;
@@ -2601,6 +2771,11 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     // 검증된(실제로 열린) 주소는 영구 캐시에 — 다음 재생은 네트워크 조회 없이 0ms
     const vid = track ? (track.yt || ((state.ytCache[ytKeyOf(track)] || {}).id || '')) : '';
     if (vid) persistStreamUrl(vid, stream);
+    // 병렬로 열어 둔 YouTube가 먼저 소리를 내고 있었으면 두 소리가 겹치지 않게 바로 거둔다
+    if (ytPlaying) {
+      ytPlaying = false;
+      if (ytPlayer && ytReady) { try { ytPlayer.pauseVideo(); } catch (_) {} }
+    }
     try { await audio.play(); } catch (_) { /* 자동재생 차단 — 사용자가 ▶를 누르면 재생됩니다 */ }
     if (token !== srcToken) return false;
     setPlaying(!audio.paused);
@@ -2617,18 +2792,21 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     try {
       const p = await ensureYT();
       if (token !== srcToken) return false;
+      // 오디오 스트림이 이미 소리를 내고 있으면 YouTube로 갈아타지 않는다(두 소리 겹짐·상태 뒤집힘 방지)
+      if (audioSounding()) return false;
       engine = 'yt';
+      ytJobToken = token;
       lastYtErr = 0;
       const ok = await new Promise((resolve) => {
         ytAttempt = { resolve: resolve, timer: setTimeout(() => ytAttemptFinish(false), 12000) };
         try {
-          p.setVolume(Math.round((state.settings.muted ? 0 : state.settings.volume) * 100));
+          p.setVolume(Math.round(PLAY_VOLUME * 100));
           p.loadVideoById(videoId);
           if (p.getPlayerState && p.getPlayerState() !== 1) p.playVideo();
         } catch (e) { ytAttemptFinish(false); }
       });
       if (token !== srcToken) return false;
-      if (!ok) { setPlaying(false); return false; }
+      if (!ok) { if (!isSounding()) setPlaying(false); return false; }
       if (engine !== 'yt') return false;   // 오디오 스트림이 먼저 이겼으면 YouTube로 바꾸지 않는다
       srcType = 'yt';
       setPlaying(true);
@@ -2641,7 +2819,7 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     } catch (e) {
       console.warn('YouTube 재생 실패', e);
       ytAttemptFinish(false);
-      showYTOverlay('음원에 연결하지 못했어요. 네트워크나 광고 차단 설정을 확인해 주세요.');
+      if (!staleSrc(token) && !isSounding()) notePlaybackFailure('음원에 연결하지 못했어요. 네트워크나 광고 차단 설정을 확인해 주세요.');
       return false;
     }
   }
@@ -2655,9 +2833,10 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     engine = 'html5';
     audioTrialActive = true;
     audio.src = track.previewUrl;
-    audio.volume = state.settings.muted ? 0 : state.settings.volume;
+    audioSrcToken = (token == null ? srcToken : token);
+    audio.volume = PLAY_VOLUME;
     audioTrialActive = false;
-    try { await audio.play(); } catch (e) { toast('미리듣기를 시작하지 못했어요. 재생 버튼을 한 번 더 눌러 주세요.', 'err'); }
+    try { await audio.play(); } catch (e) { if (!staleSrc(token)) toast('미리듣기를 시작하지 못했어요. 재생 버튼을 한 번 더 눌러 주세요.', 'err'); }
     if (token != null && token !== srcToken) return;
     setPlaying(!audio.paused);
     startTicker();
@@ -2682,8 +2861,9 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     srcType = 'local';
     engine = 'html5';
     audio.src = url;
-    audio.volume = state.settings.muted ? 0 : state.settings.volume;
-    try { await audio.play(); } catch (e) { toast('재생을 시작하지 못했어요. 재생 버튼을 한 번 더 눌러 주세요.', 'err'); }
+    audioSrcToken = token;
+    audio.volume = PLAY_VOLUME;
+    try { await audio.play(); } catch (e) { if (!staleSrc(token)) toast('재생을 시작하지 못했어요. 재생 버튼을 한 번 더 눌러 주세요.', 'err'); }
     if (token !== srcToken) return;
     setPlaying(!audio.paused);
     startTicker();
@@ -2838,7 +3018,8 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     streamInfo = { url: hit.url, inst: hit.inst || '', mime: hit.mime || 'audio/mp4', bitrate: hit.bitrate || 0, local: false };
     audioTrialActive = true;
     audio.src = hit.url;
-    audio.volume = state.settings.muted ? 0 : state.settings.volume;
+    audioSrcToken = token;
+    audio.volume = PLAY_VOLUME;
     const onErr = () => {
       audioTrialActive = false;
       if (token !== srcToken) return;
@@ -2867,10 +3048,14 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     return tryYouTube(track, videoId, token).catch(() => false);
   }
 
-  // 스트림이 먼저 소리를 내면 병렬로 열어 둔 YouTube를 조용히 거둔다
+  // 스트림이 먼저 소리를 내면 병렬로 열어 둔 YouTube를 조용히 거둔다(소리 겹짐 방지)
   function stopParallelYt(ytJob) {
+    if (ytPlaying && ytPlayer && ytReady) { try { ytPlayer.pauseVideo(); } catch (_) {} ytPlaying = false; }
     Promise.resolve(ytJob).then(() => {
-      if (engine === 'html5' && ytPlayer && ytReady) { try { ytPlayer.stopVideo(); } catch (_) {} }
+      if (engine === 'html5' && ytPlayer && ytReady) {
+        try { ytPlayer.stopVideo(); } catch (_) {}
+        ytPlaying = false;
+      }
     });
   }
 
@@ -2916,6 +3101,12 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     schedulePrefetch(next);
     if (next[0]) { prefetchTrack(next[0], 600); warmNextAudio(next[0]); }
     preloadQueueAudio(next.concat(state.queue.slice(0, 2)));
+    // 지금 곡의 오디오 스트림도 미리 받아 둔다 — 백그라운드로 갈 때 YouTube 대신
+    // 이 주소로 갈아타야 화면을 꺼도 소리가 끊기지 않는다
+    if (track && !track.local) {
+      const vid = track.yt || ((state.ytCache[ytKeyOf(track)] || {}).id || '');
+      if (vid && !cachedStreamUrl(vid) && !(cachedStreams(vid) || []).length) prefetchTrack(track, 1200);
+    }
   }
 
   // 앱을 열자마자 재생리스트 앞쪽 곡들의 스트림을 조용히 받아 둔다 → 첫 ▶가 곧바로 소리를 낸다
@@ -3052,15 +3243,35 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
   }
 
 
-  audio.addEventListener('play', () => { if (!playing) setPlaying(true); startTicker(); });
+  audio.addEventListener('play', () => { if (engine === 'html5' && !playing) setPlaying(true); startTicker(); });
+  audio.addEventListener('playing', () => { resetRecover(); if (!playing) { setPlaying(true); startTicker(); } });
   audio.addEventListener('pause', () => { if (playing && engine === 'html5') setPlaying(false); });
   audio.addEventListener('ended', () => { if (engine === 'html5') onEnded(); });
   audio.addEventListener('loadedmetadata', () => { updateProgressUI(); });
+  // 버퍼링이 길어지거나(stalled/waiting) 브라우저가 잠시 끊었을 때(suspend) 스스로 이어 붙인다
+  const onBufferHiccup = (why) => {
+    if (userPaused || !currentTrack) return;
+    setTimeout(() => {
+      if (userPaused || !currentTrack || audio.paused) return;
+      if (audio.readyState < 3) recoverPlayback(why);
+    }, 3000);
+  };
+  audio.addEventListener('stalled', () => onBufferHiccup('stalled'));
+  audio.addEventListener('waiting', () => onBufferHiccup('waiting'));
+  audio.addEventListener('suspend', () => {
+    if (userPaused || !currentTrack || audio.paused) return;
+    setTimeout(() => {
+      if (userPaused || !currentTrack || audio.paused) return;
+      if (audio.readyState < 2) recoverPlayback('suspend');
+    }, 4000);
+  });
   audio.addEventListener('error', () => {
-    if (audioTrialActive) return;   // 후보 소스 탐색 중의 오류는 사다리가 처리한다
+    if (audioTrialActive) return;            // 후보 소스 탐색 중의 오류는 사다리가 처리한다
     if (!audio.src) return;
-    toast('음원을 재생할 수 없어요. 다른 곡을 선택해 주세요.', 'err');
-    setPlaying(false);
+    if (audioSrcToken !== srcToken) return;  // 지난 곡·지난 시도의 소스가 늦게 토한 오류
+    if (isSounding()) return;                // 실제로 소리가 나고 있으면 문구를 띄우지 않는다
+    if (!userPaused && currentTrack) { setTimeout(() => { recoverPlayback('error'); }, 400); }
+    notePlaybackFailure('음원을 재생할 수 없어요. 다른 곡을 선택해 주세요.');
   });
 
   /* =========================================================
@@ -3068,6 +3279,7 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
      ========================================================= */
   async function playTrack(track) {
     if (!track) return;
+    userPaused = false;
     const i = state.queue.findIndex((t) => t.uid === track.uid);
     if (i >= 0) state.index = i;
     currentTrack = track;
@@ -3091,12 +3303,14 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
       toast('먼저 곡을 골라 주세요. 홈에서 검색하거나 추천곡을 눌러 보세요.');
       return;
     }
-    if (!engine) { startSource(currentTrack); return; }
+    if (!engine) { userPaused = false; startSource(currentTrack); return; }
     if (playing) {
+      userPaused = true;
       if (engine === 'yt' && ytPlayer) { try { ytPlayer.pauseVideo(); } catch (_) {} }
       else audio.pause();
       setPlaying(false);
     } else {
+      userPaused = false;
       if (engine === 'yt' && ytPlayer) { try { ytPlayer.playVideo(); } catch (_) {} }
       else audio.play().catch(() => {});
       setPlaying(true);
@@ -3106,6 +3320,7 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
 
   function onEnded() {
     const s = state.settings;
+    userPaused = false;
     if (s.repeat === 'one') { engineSeek(0); if (engine === 'yt' && ytPlayer) { try { ytPlayer.playVideo(); } catch (_) {} } else audio.play().catch(() => {}); setPlaying(true); return; }
     const n = nextIndex(1, true);
     if (n == null) { setPlaying(false); engineSeek(0); return; }
@@ -4078,11 +4293,11 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     } else if (inQ) {
       btn.setAttribute('aria-label', '재생리스트에서 빼기');
       if (ico) ico.innerHTML = ic.check;
-      if (label) label.textContent = '✓ 담김 · 재생리스트에서 빼기';
+      if (label) label.textContent = '담김 · 재생리스트에서 빼기';
     } else {
       btn.setAttribute('aria-label', '재생리스트에 담기');
       if (ico) ico.innerHTML = ic.add;
-      if (label) label.textContent = '+ 재생리스트 담기';
+      if (label) label.textContent = '재생리스트에 담기';
     }
     btn.disabled = !t;
   }
@@ -5030,10 +5245,18 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     if (updateBtn) updateBtn.onclick = applyUpdate;
     // 뒤로가기(popstate): 모달 → 지금 재생 시트 → 홈 탭 순서로 하나씩 닫힌다
     try { window.addEventListener('popstate', onPopState); } catch (_) {}
-    // 백그라운드(다른 앱 전환·화면 잠금)로 가도 재생을 멈추지 않는다 — 브라우저는 보이는 영상만 멈추고 <audio>는 계속 재생한다
+    // 백그라운드(다른 앱 전환·화면 잠금)로 가도 재생을 멈추지 않는다
+    //  — <audio>로 재생 중이면 절대 건드리지 않고, YouTube로 재생 중이면 캐시된 오디오로 갈아탄다
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') { updatePositionState(); return; }
+      if (document.visibilityState === 'hidden') {
+        if (engine === 'yt' && !userPaused) switchToAudioInBackground();
+        if ('mediaSession' in navigator) { try { navigator.mediaSession.playbackState = playing ? 'playing' : 'paused'; } catch (_) {} }
+        updatePositionState();
+        return;
+      }
       if (currentTrack) { updateMediaSession(currentTrack); updateProgressUI(); }
+      // 돌아왔는데 소리가 멈춰 있으면 이어 붙인다 (사용자가 멈춘 게 아닌 경우만)
+      if (!userPaused && playing && engine === 'html5' && audio.paused) recoverPlayback('resume');
       // 앞으로 돌아왔을 때 새 빌드가 올라와 있으면 바로 반영한다
       checkForUpdate();
     });
@@ -5084,16 +5307,6 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
       applyToggles(); saveState();
       toast('반복: ' + ({ off: '꺼짐', all: '전체', one: '한 곡' })[state.settings.repeat]);
     };
-    $('#btnMute').onclick = () => {
-      state.settings.muted = !state.settings.muted;
-      applyVolume(); saveState();
-    };
-    $('#vol').addEventListener('input', (e) => {
-      state.settings.volume = Number(e.target.value) / 100;
-      if (state.settings.volume > 0) state.settings.muted = false;
-      e.target.style.setProperty('--p', e.target.value + '%');
-      applyVolume(); saveState();
-    });
     $('#btnNpMore').onclick = () => { if (currentTrack) openTrackModal(currentTrack); else toast('먼저 곡을 골라 주세요.'); };
 
     const seek = $('#seek');
@@ -5211,8 +5424,6 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
       if (e.key === ' ' || e.code === 'Space') { e.preventDefault(); togglePlay(); }
       else if (e.key === 'ArrowRight') { engineSeek(engineTime() + 5); }
       else if (e.key === 'ArrowLeft') { engineSeek(Math.max(0, engineTime() - 5)); }
-      else if (e.key === 'ArrowUp') { state.settings.volume = Math.min(1, state.settings.volume + 0.05); state.settings.muted = false; applyVolume(); saveState(); }
-      else if (e.key === 'ArrowDown') { state.settings.volume = Math.max(0, state.settings.volume - 0.05); applyVolume(); saveState(); }
       else if (e.key === 'n' || e.key === 'N') { playNext(); }
       else if (e.key === 'p' || e.key === 'P') { playPrev(); }
       else if (e.key === '/') {
@@ -5292,6 +5503,7 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     state, parseLRC, hasLRC, parseYTId, norm, fmt, cleanTitle, scoreLyric, mergeResults, art,
     titleFromFile, titleOnlyFromFile, artistFromFile, trackFromResult,
     renderQueue, renderResults, renderRecent, renderRecs, renderAll, addToQueue, removeFromQueue,
+    togglePlay, playNext, playPrev,
     toggleQueue, toggleBtnHtml, REC_CURATION, recTracks, renderGreeting,
     setView, openSheet, closeSheet, showSearchBlock, serialize, doSearch,
     MELON_TOP100, chartTracks, chartTrack, searchBuiltin, itunesSearch, isRemoteHttp,
@@ -5309,6 +5521,10 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     parseUrlExpire, persistStreamUrl, cachedStreamUrl, expireStreamUrl,
     noteInstStats, topInstances, knownInstOf, streamCtx, coreFetchJson,
     tryInstantPlay, kickYouTube, stopParallelYt, preloadQueueAudio,
+    audioSounding, isSounding, notePlaybackFailure, cancelFailureNote, FAIL_MSG_DELAY_MS,
+    recoverPlayback, switchToAudioInBackground, watchProgress, resetRecover, STALL_RECOVER_MS,
+    get userPaused() { return userPaused; },
+    get recoverTries() { return recoverTries; },
     STREAM_URL_CACHE_KEY, INST_STATS_KEY, STREAM_LOOKUP_MS,
     get preloadCount() { return preloadPool.length; },
     get preloadInfo() { return preloadPool.map((a) => ({ src: (a && (a.__src || a.src)) || '', preload: (a && a.preload) || '' })); },
