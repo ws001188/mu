@@ -11,7 +11,7 @@
 <meta name="application-name" content="픽클 뮤직">
 <meta name="description" content="곡을 검색해 플레이리스트에 담고, 가사를 보며 듣는 음악 감상 웹앱">
 <!-- 새 빌드 감지용 버전 표식: index.html과 APP_BUILD_VERSION이 다르면 새 판이 올라온 것 -->
-<meta name="app-build" content="v1.8">
+<meta name="app-build" content="v1.9">
 <title>픽클 뮤직 · 음악 감상</title>
 <style>
 :root{
@@ -788,6 +788,23 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.001s !important;transition-duration:.001s !important;scroll-behavior:auto !important}
 }
+
+/* ---------- deed.page 배지 회피 (하단 56px + 2px 안전 여백) ----------
+   deed.page 는 오른쪽 아래에 배지를 띄운다 — bottom:10px 에 높이 48px 이라 위쪽 끝이
+   화면 바닥에서 58px. 그래서 여유 56px(--deed-pad)에 2px 안전 여백(--deed-safe)을 더해
+   58px 를 비우고, 우리 UI(하단 탭바 · 미니 플레이어 · 스크롤 목록의 마지막 곡 · 스낵바 ·
+   시트/모달 하단 버튼)를 배지 위로 올린다. 배지 자체는 숨기지도 옮기지도 않는다.
+   host-deed 클래스가 없으면 두 변수 모두 0px 라서 로컬·다른 호스팅은 기존 그대로. */
+:root{--deed-pad:0px;--deed-safe:0px}
+html.host-deed{--deed-pad:56px;--deed-safe:2px}
+html.host-deed .tabbar{bottom:calc(var(--deed-pad) + var(--deed-safe))}
+html.host-deed .miniplayer{bottom:calc(var(--tab-h) + var(--safe-b) + var(--deed-pad) + var(--deed-safe))}
+html.host-deed main{padding-bottom:calc(var(--tab-h) + var(--mini-h) + 26px + var(--safe-b) + var(--deed-pad) + var(--deed-safe))}
+html.host-deed .snackbar{bottom:calc(var(--tab-h) + var(--mini-h) + 14px + var(--safe-b) + var(--deed-pad) + var(--deed-safe))}
+html.host-deed #toasts{bottom:calc(var(--tab-h) + var(--mini-h) + 84px + var(--safe-b) + var(--deed-pad) + var(--deed-safe))}
+html.host-deed body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
+html.host-deed .sheet-panel{padding-bottom:calc(22px + var(--safe-b) + var(--deed-pad) + var(--deed-safe))}
+html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-safe))}
 </style>
 </head>
 <body data-view="home">
@@ -1088,7 +1105,35 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
      ========================================================= */
   const LS_KEY = 'pickleMusic.v1';
   // 이 빌드의 버전 — 서버 index.html 의 <meta name="app-build"> 와 다르면 새 판이 올라온 것
-  const APP_BUILD_VERSION = 'v1.8';
+  const APP_BUILD_VERSION = 'v1.9';
+
+  /* =========================================================
+     호스팅 배지 회피 (deed.page)
+     =========================================================
+     deed.page 는 오른쪽 아래(bottom:10px..58px · right:10px)에 자기 배지를 띄운다.
+     배지 자체는 건드리지 않고, 우리 앱 UI 가 그 위로 올라오도록 <html> 에
+     `host-deed` 클래스를 붙여 CSS 의 하단 여백(--deed-pad 56px + --deed-safe 2px = 58px)을 켠다.
+     로컬·다른 호스팅(예: ws001188.github.io)에서는 클래스를 붙이지 않아 기존 여백 그대로. */
+  // CSS 의 --deed-pad / --deed-safe 와 같은 값 (배지: bottom 10px + 높이 48px = 위쪽 끝 58px)
+  const DEED_PAD_PX = 56;
+  const DEED_SAFE_PX = 2;
+
+  // deed.page 이거나 그 하위 도메인일 때만 true (notdeed.page · deed.page.evil.com 은 제외)
+  function isDeedHost(host) {
+    const h = String(host == null ? '' : host).trim().toLowerCase();
+    return h === 'deed.page' || h.endsWith('.deed.page');
+  }
+
+  // 부팅 시 한 번만: 배지가 있는 호스팅이면 <html class="host-deed"> 로 하단 여백을 켠다
+  const HOST_DEED = (function applyHostPad() {
+    try {
+      const host = (typeof location !== 'undefined' && location.hostname) || '';
+      if (!isDeedHost(host)) return false;
+      const root = document && document.documentElement;
+      if (root && root.classList) root.classList.add('host-deed');
+      return true;
+    } catch (_) { return false; }
+  })();
   // 사운드 UI는 없다 — 늘 100%로 재생하고 기기 볼륨 키로 맞춘다
   const PLAY_VOLUME = 1;
   const $ = (s, r = document) => r.querySelector(s);
@@ -5639,6 +5684,7 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     FAST_AUDIO_WAIT, STREAM_RACE_MS, PIPED_FAST_MS,
     APP_ICON_SVG,
     APP_BUILD_VERSION, appBuild: APP_BUILD_VERSION,
+    isDeedHost, HOST_DEED, DEED_PAD_PX, DEED_SAFE_PX,
     checkForUpdate, fetchRemoteBuild, isNewBuild, parseBuildMeta, applyUpdate, showUpdateBar, hideUpdateBar,
     checkAndRefreshApp, hardReload, FRESH_RELOAD_DELAY_MS,
     UPDATE_CHECK_KEY, fmtKstStamp, loadUpdateCheck, recordUpdateCheck, paintUpdateCheckTime,
