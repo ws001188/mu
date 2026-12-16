@@ -11,7 +11,7 @@
 <meta name="application-name" content="픽클 뮤직">
 <meta name="description" content="곡을 검색해 플레이리스트에 담고, 가사를 보며 듣는 음악 감상 웹앱">
 <!-- 새 빌드 감지용 버전 표식: index.html과 APP_BUILD_VERSION이 다르면 새 판이 올라온 것 -->
-<meta name="app-build" content="v1.9">
+<meta name="app-build" content="v2.0">
 <title>픽클 뮤직 · 음악 감상</title>
 <style>
 :root{
@@ -172,8 +172,9 @@ main{
   padding:12px 14px calc(var(--tab-h) + var(--mini-h) + 26px + var(--safe-b));
   display:flex;flex-direction:column;gap:16px;
 }
-#viewHome,#viewChart,#viewLibrary{display:none;flex-direction:column;gap:12px}
+#viewHome,#viewSearch,#viewChart,#viewLibrary{display:none;flex-direction:column;gap:12px}
 body[data-view="home"] #viewHome{display:flex}
+body[data-view="search"] #viewSearch{display:flex}
 body[data-view="chart"] #viewChart{display:flex}
 body[data-view="library"] #viewLibrary{display:flex}
 
@@ -502,9 +503,27 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 .row.chart-row .s{font-size:11.5px}
 .row.soon .thumb{opacity:.66}
 .row .acts .icon-btn.added{color:var(--accent-deep)}
+/* 차트 행 오른쪽 「＋ 담기 / ✓ 담김」 — 손가락으로 누르기 쉬운 알약 버튼 (44px 이상) */
+.row .acts .chart-add{
+  display:inline-flex;align-items:center;justify-content:center;gap:3px;
+  min-width:76px;min-height:44px;padding:0 12px;margin-left:8px;
+  border-radius:999px;border:1px solid #bff0cd;background:var(--accent-soft);
+  color:var(--accent-deep);font-size:12px;font-weight:800;letter-spacing:-.02em;
+  line-height:1;white-space:nowrap;-webkit-tap-highlight-color:transparent;
+  font-variant-numeric:tabular-nums;
+  transition:background .16s,border-color .16s,color .16s,transform .12s;
+}
+.row .acts .chart-add .ca-ico{display:grid;place-items:center;width:13px;height:13px;flex-shrink:0}
+.row .acts .chart-add .ca-ico svg{width:13px;height:13px;fill:currentColor}
+.row .acts .chart-add:hover{background:#d6f8e1;border-color:#9fe3b7}
+.row .acts .chart-add:active{transform:scale(.95)}
+.row .acts .chart-add.added{background:var(--accent);border-color:transparent;color:#fff}
+.row .acts .chart-add.added:hover{filter:brightness(1.04)}
+.row .acts .chart-add.pending{background:#fff4e5;border-color:#f0c88a;color:#b45309}
 @media (max-width:430px){
   .row .acts .icon-btn[data-act="yt"]{display:none}
   .row .dur{display:none}
+  .row .acts .chart-add{min-width:68px;padding:0 10px;font-size:11.5px}
 }
 .chart-count-note{font-size:11.5px;color:var(--faint);padding:0 2px;line-height:1.5}
 .chart-stamp{display:flex;align-items:center;gap:6px;flex-shrink:0}
@@ -514,6 +533,22 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 @media (min-width:600px){
   .chart-acts .btn{flex:0 0 auto}
 }
+
+/* ---------- 검색 탭 ---------- */
+.search-top{
+  padding:15px;display:flex;flex-direction:column;gap:10px;
+  background:linear-gradient(150deg,#e9fbef,#fff 48%,#eaf6ff);
+  border:1px solid #e2ebe6;border-radius:var(--radius);box-shadow:var(--shadow);
+}
+.search-top .search-row{margin-top:2px}
+.search-top .search-row input{height:46px;border-radius:12px;font-size:14px}
+.search-top .search-row .btn{height:46px;border-radius:12px;padding:0 18px}
+.sp-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.sp-head h2{margin:0;font-size:17px;font-weight:800;letter-spacing:-.03em;color:var(--text)}
+.sp-head .sub{font-size:11px;color:var(--faint);font-weight:650;font-variant-numeric:tabular-nums}
+.sp-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sp-chips .chip{height:22px}
+.row.sp-row .body{cursor:pointer}
 
 /* ---------- 현재 재생 소스 배지 ---------- */
 .src-line{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:0}
@@ -619,7 +654,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 /* ---------- tabbar (fixed) ---------- */
 .tabbar{
   position:fixed;left:0;right:0;bottom:0;z-index:40;
-  display:grid;grid-template-columns:repeat(3,1fr);
+  display:grid;grid-template-columns:repeat(4,1fr);
   height:calc(var(--tab-h) + var(--safe-b));
   padding:4px 6px calc(4px + var(--safe-b));
   background:rgba(255,255,255,.97);
@@ -907,7 +942,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
         <div>
           <p class="chart-hero-k">Melon Chart · Top 100</p>
           <p class="chart-hero-t">지금 멜론에서 가장 많이 듣는 100곡</p>
-          <p class="sub" id="chartSub">곡을 누르면 바로 재생되고, 재생 화면에서 재생리스트에 담을 수 있어요.</p>
+          <p class="sub" id="chartSub">곡을 누르면 바로 재생되고, 「＋ 담기」를 누르면 재생리스트에 담겨요.</p>
         </div>
         <span class="chip preview" id="chartPlayable">재생 가능 100곡</span>
       </div>
@@ -963,6 +998,30 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     <div class="meta-foot">
       재생리스트는 이 브라우저에만 저장돼요.
     </div>
+  </section>
+
+  <!-- ============ 검색 ============ -->
+  <section id="viewSearch" class="view-search" aria-label="곡 검색">
+    <div class="search-top">
+      <div class="sp-head">
+        <h2>🔍 곡 찾기</h2>
+        <span class="sub" id="searchPageMeta">곡명 · 가수명</span>
+      </div>
+      <div class="search-row">
+        <input id="searchPageInput" type="search" placeholder="곡명이나 가수명을 입력하세요" autocomplete="off" enterkeyhint="search" aria-label="곡 검색">
+        <button class="btn primary" id="searchPageBtn" type="button">검색</button>
+      </div>
+      <div class="suggest" id="searchPageSuggest" aria-label="추천 검색어"></div>
+    </div>
+    <p class="hint" id="searchPageHint">곡을 누르면 바로 재생되고, ＋를 누르면 재생리스트에 담겨요.</p>
+    <div class="sp-chips" id="searchPageChips"></div>
+    <ul class="list" id="searchPageList"></ul>
+    <div class="empty" id="searchPageEmpty">
+      <span class="big">🔍</span>
+      듣고 싶은 노래를 찾아 보세요.<br>
+      iTunes와 멜론 TOP 100을 한 번에 검색해 드려요.
+    </div>
+    <p class="meta-foot">검색 결과는 iTunes Store와 멜론 TOP 100에서 가져와요.</p>
   </section>
 </main>
 
@@ -1069,6 +1128,10 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     <svg viewBox="0 0 24 24"><path d="M12 3.2 3 10.6V21h6.4v-6.2h5.2V21H21V10.6L12 3.2z"/></svg>
     홈
   </button>
+  <button type="button" data-tab="search" id="tabSearch">
+    <svg viewBox="0 0 24 24"><path d="M10 18a8 8 0 1 1 5.3-2L21 21.7 19.7 23l-5.7-5.7A8 8 0 0 1 10 18zm0-2a6 6 0 1 0 0-12 6 6 0 0 0 0 12z"/></svg>
+    검색
+  </button>
   <button type="button" data-tab="chart" id="tabChart">
     <svg viewBox="0 0 24 24"><path d="M4 13.5h4V21H4v-7.5zM10 7h4v14h-4V7zm6-4h4v18h-4V3z"/></svg>
     차트
@@ -1105,7 +1168,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
      ========================================================= */
   const LS_KEY = 'pickleMusic.v1';
   // 이 빌드의 버전 — 서버 index.html 의 <meta name="app-build"> 와 다르면 새 판이 올라온 것
-  const APP_BUILD_VERSION = 'v1.9';
+  const APP_BUILD_VERSION = 'v2.0';
 
   /* =========================================================
      호스팅 배지 회피 (deed.page)
@@ -1861,6 +1924,8 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     index: -1,
     recent: [],
     results: [],
+    pageResults: [],        // 검색 탭 결과
+    pageQuery: '',
     settings: {
       shuffle: false, repeat: 'off', volume: PLAY_VOLUME, muted: false, follow: true,
       autoFull: true,        // 자동 음원 찾기
@@ -3951,22 +4016,11 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     }
   }
 
-  async function doSearch(q) {
-    q = String(q || '').trim();
-    if (!q) return;
-    state.lastQuery = q;
-    const si = $('#homeSearch'), qi = $('#quickSearch');
-    if (si) si.value = q;
-    if (qi) qi.value = q;
-    setView('home');
-    showSearchBlock(true, q);
-    const list = $('#results');
-    if (list) list.innerHTML = Array.from({ length: 5 }).map(() =>
-      '<li class="skeleton"><div class="sq pulse"></div><div style="flex:1"><div class="ln a pulse"></div><div class="ln b pulse"></div></div></li>'
-    ).join('');
-    const hint = $('#searchHint');
-    if (hint) { hint.className = 'hint'; hint.textContent = '“' + q + '” 검색 중…'; }
-
+  /* ---------------------------------------------------------
+     검색 한 번 — 내장 멜론 차트 + iTunes(KR·US, 결과가 없으면 JP)
+     홈 검색과 검색 탭이 같은 규칙을 쓰도록 한 곳에 모았다.
+     --------------------------------------------------------- */
+  async function gatherSearch(q) {
     // 내장 차트 검색은 네트워크와 상관없이 항상 돌려 둔다 (폴백)
     const builtin = searchBuiltin(q);
 
@@ -3998,7 +4052,37 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     const keyOf = (t) => norm(t.title) + '|' + norm(t.artist);
     const apiKeys = new Set(apiTracks.map(keyOf));
     const chartHits = builtin.filter((t) => !apiKeys.has(keyOf(t)));
-    state.results = chartHits.concat(apiTracks).slice(0, 40);
+    return {
+      q: q,
+      builtin: builtin,
+      apiTracks: apiTracks,
+      chartHits: chartHits,
+      results: chartHits.concat(apiTracks).slice(0, 40),
+      netFail: netFail,
+      noteStore: noteStore
+    };
+  }
+
+  async function doSearch(q) {
+    q = String(q || '').trim();
+    if (!q) return;
+    state.lastQuery = q;
+    const si = $('#homeSearch'), qi = $('#quickSearch');
+    if (si) si.value = q;
+    if (qi) qi.value = q;
+    setView('home');
+    showSearchBlock(true, q);
+    const list = $('#results');
+    if (list) list.innerHTML = Array.from({ length: 5 }).map(() =>
+      '<li class="skeleton"><div class="sq pulse"></div><div style="flex:1"><div class="ln a pulse"></div><div class="ln b pulse"></div></div></li>'
+    ).join('');
+    const hint = $('#searchHint');
+    if (hint) { hint.className = 'hint'; hint.textContent = '“' + q + '” 검색 중…'; }
+
+    const found = await gatherSearch(q);
+    const builtin = found.builtin, apiTracks = found.apiTracks, chartHits = found.chartHits;
+    const netFail = found.netFail, noteStore = found.noteStore;
+    state.results = found.results;
     renderResults();
 
     if (hint) {
@@ -4025,6 +4109,113 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
       }
     }
     if (!state.results.length) { if (list) list.innerHTML = ''; }
+  }
+
+  /* ---------------------------------------------------------
+     검색 탭 — 같은 검색을 전용 화면(#searchView)에 그린다.
+     내장 멜론 차트 결과는 기다리지 않고 먼저 보여 주고, iTunes 결과가 오면 덧붙인다.
+     --------------------------------------------------------- */
+  let searchPageToken = 0;
+  let searchTypingTimer = null;
+  const SEARCH_TYPING_MS = 420;   // 입력을 잠시 쉬면 그때 찾는다 (글자마다 부르지 않게)
+
+  function searchPageHintText(found) {
+    if (found.netFail) {
+      return '외부 검색(iTunes)에 연결하지 못했어요. 지금도 멜론 TOP 100 안의 곡' +
+        (found.builtin.length ? ' ' + found.builtin.length + '곡' : '') + '은 바로 찾고 들을 수 있어요.' +
+        (found.builtin.length ? '' : ' 찾으신 곡은 내장 차트에도 없어요.');
+    }
+    if (!found.results.length) return '“' + found.q + '”에 대한 결과가 없어요. 제목이나 가수명을 다르게 적어 보세요.';
+    if (!found.apiTracks.length) return '멜론 TOP 100에서 ' + found.builtin.length + '곡을 찾았어요. 눌러서 바로 들어 보세요.';
+    return found.results.length + '곡을 찾았어요.' +
+      (found.chartHits.length ? ' 멜론 TOP 100에서 ' + found.chartHits.length + '곡은 바로 재생돼요.' : '') +
+      (found.noteStore ? ' · ' + found.noteStore + ' 스토어 결과' : '');
+  }
+
+  function renderSearchPage() {
+    const list = $('#searchPageList');
+    const empty = $('#searchPageEmpty');
+    const meta = $('#searchPageMeta');
+    const chips = $('#searchPageChips');
+    const q = state.pageQuery;
+    const n = state.pageResults.length;
+    if (meta) meta.textContent = q ? '“' + q + '” · ' + n + '곡' : '곡명 · 가수명';
+    if (empty) empty.style.display = (q && n) ? 'none' : 'block';
+    if (chips) {
+      const builtin = q ? state.pageResults.filter((t) => t.chart).length : 0;
+      const itunes = n - builtin;
+      chips.innerHTML = (q && n)
+        ? (builtin ? '<span class="chip ok">멜론 TOP 100 ' + builtin + '곡</span>' : '') +
+          (itunes > 0 ? '<span class="chip">iTunes ' + itunes + '곡</span>' : '') +
+          '<button class="btn small ghost" id="btnSearchPageClear" type="button">지우기</button>'
+        : '';
+      const clear = $('#btnSearchPageClear');
+      if (clear) clear.onclick = () => {
+        const input = $('#searchPageInput');
+        if (input) input.value = '';
+        state.pageQuery = '';
+        state.pageResults = [];
+        const hint = $('#searchPageHint');
+        if (hint) { hint.className = 'hint'; hint.textContent = '곡을 누르면 바로 재생되고, ＋를 누르면 재생리스트에 담겨요.'; }
+        renderSearchPage();
+      };
+    }
+    if (!list) return;
+    if (!n) { list.innerHTML = ''; return; }
+    const ic = rowActionIcons();
+    list.innerHTML = state.pageResults.map((t) => {
+      const cur = currentTrack && currentTrack.uid === t.uid;
+      return '<li class="row sp-row' + (cur ? ' current' : '') + '" data-uid="' + t.uid + '" data-ctx="searchpage">' +
+        '<img class="thumb" src="' + esc(coverOf(t)) + '" alt="" loading="lazy" data-act="play">' +
+        '<div class="body" data-act="play"><div class="t">' + esc(t.title) + '</div>' +
+        '<div class="s">' + (t.chart ? '<span class="chip melon">멜론 ' + t.chart.rank + '위</span> ' : '') +
+        esc(t.artist || '아티스트 미상') + (t.album ? ' · ' + esc(t.album) : '') + '</div></div>' +
+        (t.durationMs ? '<span class="dur">' + fmt(t.durationMs / 1000) + '</span>' : '') +
+        '<div class="acts">' +
+        '<button class="icon-btn" type="button" data-act="play" aria-label="바로 재생" title="바로 재생">' + ic.play + '</button>' +
+        toggleBtnHtml(t) +
+        '</div></li>';
+    }).join('');
+  }
+
+  async function doSearchPage(q) {
+    q = String(q || '').trim();
+    const input = $('#searchPageInput');
+    if (!q) {
+      state.pageQuery = '';
+      state.pageResults = [];
+      renderSearchPage();
+      return;
+    }
+    const token = ++searchPageToken;
+    state.pageQuery = q;
+    state.lastQuery = q;
+    if (input && input.value !== q) input.value = q;
+    const hint = $('#searchPageHint');
+    const list = $('#searchPageList');
+
+    // 내장 차트에서 먼저 찾아 바로 보여 준다 (iTunes 응답을 기다리지 않음)
+    const builtin = searchBuiltin(q);
+    state.pageResults = builtin.slice(0, 40);
+    renderSearchPage();
+    if (hint) { hint.className = 'hint'; hint.textContent = '“' + q + '” 검색 중…'; }
+    if (list && !builtin.length) {
+      list.innerHTML = Array.from({ length: 5 }).map(() =>
+        '<li class="skeleton"><div class="sq pulse"></div><div style="flex:1"><div class="ln a pulse"></div><div class="ln b pulse"></div></div></li>'
+      ).join('');
+    }
+
+    const found = await gatherSearch(q);
+    if (token !== searchPageToken) return;   // 그 사이 검색어가 바뀌었으면 이 결과는 버린다
+    state.pageResults = found.results;
+    state.pageQuery = q;
+    renderSearchPage();
+    if (hint) {
+      hint.className = (found.netFail || !found.results.length) ? 'hint warn' : 'hint';
+      hint.textContent = searchPageHintText(found);
+    }
+    if (!found.results.length && list) list.innerHTML = '';
+    return found;
   }
 
   /* =========================================================
@@ -4117,6 +4308,26 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
       (inQ ? ic.check : ic.add) + '</button>';
   }
 
+  // 차트 행 오른쪽의 「＋ 담기 / ✓ 담김」 — 글자가 보이는 44px 이상 버튼이라 누르기 쉽다
+  function chartAddBtnHtml(t) {
+    const ic = rowActionIcons();
+    const hit = queueMatch(t);
+    const inQ = !!hit;
+    const pend = pendingRemoval && hit && pendingRemoval.uid === hit.uid ? pendingRemoval : null;
+    if (pend) {
+      const l2 = '삭제 취소 (' + pend.left + '초)';
+      return '<button class="chart-add pending" type="button" data-act="toggle" data-uid="' + t.uid + '" ' +
+        'aria-pressed="true" aria-label="' + l2 + '" title="' + l2 + '">' +
+        '<span class="ca-ico" aria-hidden="true" style="font-weight:900">✕</span>' +
+        '<span class="ca-lbl">' + pend.left + '초</span></button>';
+    }
+    const label = inQ ? '재생리스트에서 빼기' : '재생리스트에 담기';
+    return '<button class="chart-add' + (inQ ? ' added' : '') + '" type="button" data-act="toggle" data-uid="' + t.uid + '" ' +
+      'aria-pressed="' + (inQ ? 'true' : 'false') + '" aria-label="' + label + '" title="' + label + '">' +
+      '<span class="ca-ico" aria-hidden="true">' + (inQ ? ic.check : ic.add) + '</span>' +
+      '<span class="ca-lbl">' + (inQ ? '담김' : '담기') + '</span></button>';
+  }
+
   function renderResults() {
     const list = $('#results');
     if (!list) return;
@@ -4199,6 +4410,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
         '<img class="thumb" src="' + esc(coverOf(t)) + '" alt="" loading="lazy" data-act="play">' +
         '<div class="body" data-act="play"><div class="t">' + esc(t.title) + '</div>' +
         '<div class="s">' + esc(t.artist || '아티스트 미상') + (t.album ? ' · ' + esc(t.album) : '') + '</div></div>' +
+        '<div class="acts">' + chartAddBtnHtml(t) + '</div>' +
         '</li>';
     }).join('');
   }
@@ -4300,6 +4512,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
   function renderAll() {
     renderQueue();
     renderResults();
+    renderSearchPage();
     renderChart();
     renderRecs();
     renderRecent();
@@ -4380,7 +4593,10 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
       const li = btn.closest ? btn.closest('[data-uid]') : null;
       const id = own || (li && li.dataset ? li.dataset.uid : '');
       if (id !== uidv) return;
-      btn.textContent = String(left);
+      const lbl = btn.querySelector ? btn.querySelector('.ca-lbl') : null;
+      const ico = btn.querySelector ? btn.querySelector('.ca-ico') : null;
+      if (lbl) { lbl.textContent = left + '초'; if (ico) ico.textContent = '✕'; }
+      else btn.textContent = String(left);
       btn.setAttribute('aria-label', label);
       btn.setAttribute('title', label);
       btn.classList.add('pending');
@@ -4461,6 +4677,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
   function findTrack(uidv, ctx) {
     let arr = [];
     if (ctx === 'search') arr = state.results;
+    else if (ctx === 'searchpage') arr = state.pageResults;
     else if (ctx === 'recent') arr = state.recent;
     else if (ctx === 'queue') arr = state.queue;
     else if (ctx === 'chart') arr = chartTracks;
@@ -4571,7 +4788,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
 
   function navCurrentView() {
     const v = document.body.dataset.view;
-    return v === 'chart' || v === 'library' ? v : 'home';
+    return v === 'chart' || v === 'library' || v === 'search' ? v : 'home';
   }
 
   // 실제 화면 상태에서 "열려 있는 층"을 계산한다
@@ -4645,10 +4862,11 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
 
   function setView(v, opts) {
     if (v === 'player') { openSheet(); return; }      // 예전 호출 호환: 재생 화면 = 지금 재생 시트
-    if (!['home', 'chart', 'library'].includes(v)) v = 'home';
+    if (!['home', 'search', 'chart', 'library'].includes(v)) v = 'home';
     const prev = navCurrentView();
     document.body.dataset.view = v;
     $$('.tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.tab === v));
+    if (v === 'search') renderSearchPage();
     if (prev === 'home' && v !== 'home') histPush('tab');
     else if (prev !== 'home' && v === 'home') { if (opts && opts.fromPop) navPopped(); else histDrop('tab'); }
     // 탭을 바꿀 때는 화면 맨 위부터 (모바일은 main 내부 스크롤)
@@ -5367,6 +5585,28 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     $('#homeSearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); qs(e.target.value); } });
     const closeSearch = $('#btnCloseSearch');
     if (closeSearch) closeSearch.onclick = () => { showSearchBlock(false); if (window.scrollTo) { try { window.scrollTo(0, 0); } catch (_) {} } };
+
+    // 검색 탭 — 입력하는 대로 잠시 쉬면 바로 찾아 준다 (엔터·검색 버튼은 즉시)
+    const spIn = $('#searchPageInput');
+    const spBtn = $('#searchPageBtn');
+    if (spBtn) spBtn.onclick = () => doSearchPage(spIn ? spIn.value : '');
+    if (spIn) {
+      spIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); doSearchPage(spIn.value); } });
+      spIn.addEventListener('input', () => {
+        const v = String(spIn.value || '');
+        if (searchTypingTimer) { clearTimeout(searchTypingTimer); searchTypingTimer = null; }
+        if (!v.trim()) {
+          searchPageToken++;                 // 진행 중인 검색 결과도 버린다
+          state.pageQuery = '';
+          state.pageResults = [];
+          const h = $('#searchPageHint');
+          if (h) { h.className = 'hint'; h.textContent = '곡을 누르면 바로 재생되고, ＋를 누르면 재생리스트에 담겨요.'; }
+          renderSearchPage();
+          return;
+        }
+        searchTypingTimer = setTimeout(() => { searchTypingTimer = null; doSearchPage(v); }, SEARCH_TYPING_MS);
+      });
+    }
     const miniOpen = $('#miniOpen');
     if (miniOpen) miniOpen.onclick = () => {
       if (currentTrack) openSheet();
@@ -5529,7 +5769,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
       renderRecent(); saveState();
     };
 
-    ['#results', '#queueList', '#recentList', '#chartList',
+    ['#results', '#searchPageList', '#queueList', '#recentList', '#chartList',
       '#recToday', '#recEmotion', '#recDrive', '#recNight'].forEach((sel) => {
       const el = $(sel);
       if (el) el.addEventListener('click', onListClick);
@@ -5546,6 +5786,14 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
       sr.addEventListener('click', (e) => {
         const b = e.target.closest('button[data-q]');
         if (b) doSearch(b.dataset.q);
+      });
+    }
+    const sps = $('#searchPageSuggest');
+    if (sps) {
+      sps.innerHTML = suggestions.map((s) => '<button type="button" data-q="' + esc(s) + '">' + esc(s) + '</button>').join('');
+      sps.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-q]');
+        if (b) doSearchPage(b.dataset.q);
       });
     }
 
@@ -5577,7 +5825,9 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
       else if (e.key === 'p' || e.key === 'P') { playPrev(); }
       else if (e.key === '/') {
         e.preventDefault();
-        const el = window.innerWidth >= 700 ? $('#quickSearch') : $('#homeSearch');
+        const el = document.body.dataset.view === 'search'
+          ? $('#searchPageInput')
+          : (window.innerWidth >= 700 ? $('#quickSearch') : $('#homeSearch'));
         if (el) { try { el.focus(); } catch (_) {} }
       }
       else if (e.key === 'Escape') { closeSheet(); }
@@ -5653,8 +5903,10 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     titleFromFile, titleOnlyFromFile, artistFromFile, trackFromResult,
     renderQueue, renderResults, renderRecent, renderRecs, renderAll, addToQueue, removeFromQueue,
     togglePlay, playNext, playPrev,
-    toggleQueue, toggleBtnHtml, REC_CURATION, recTracks, renderGreeting,
+    toggleQueue, toggleBtnHtml, chartAddBtnHtml, REC_CURATION, recTracks, renderGreeting,
     setView, openSheet, closeSheet, showSearchBlock, serialize, doSearch,
+    renderSearchPage, doSearchPage, gatherSearch, searchPageHintText,
+    SEARCH_TYPING_MS,
     MELON_TOP100, chartTracks, chartTrack, searchBuiltin, itunesSearch, isRemoteHttp,
     renderChart, seedChart, findTrack, playTrack, openTrackModal,
     openSettingsModal, DEFAULT_PIPED, DEFAULT_INVIDIOUS,
