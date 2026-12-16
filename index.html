@@ -11,7 +11,7 @@
 <meta name="application-name" content="픽클 뮤직">
 <meta name="description" content="곡을 검색해 플레이리스트에 담고, 가사를 보며 듣는 음악 감상 웹앱">
 <!-- 새 빌드 감지용 버전 표식: index.html과 APP_BUILD_VERSION이 다르면 새 판이 올라온 것 -->
-<meta name="app-build" content="2026-12-16.4">
+<meta name="app-build" content="2026-12-16.5">
 <title>픽클 뮤직 · 음악 감상</title>
 <style>
 :root{
@@ -574,6 +574,10 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 .srv-add input{flex:1;min-width:0;background:#fff;border:1px solid var(--line-2);border-radius:9px;padding:9px 11px;font-size:12.5px;outline:none}
 .srv-add input:focus,.srv-add select:focus{border-color:rgba(0,205,60,.6)}
 .set-foot{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.set-sec{margin:14px 0 7px;font-size:11px;font-weight:800;letter-spacing:.05em;color:var(--faint);text-transform:uppercase}
+.set-row.upd{flex-direction:column;align-items:stretch;gap:9px}
+.set-row.upd .lbl b .ver{display:inline-block;margin-left:2px;font-family:ui-monospace,"D2Coding",Menlo,monospace;font-size:11px;font-weight:800;color:#0b5f74;background:#e8f8fb;border-radius:6px;padding:1px 6px;font-variant-numeric:tabular-nums}
+.set-row.upd .upd-btn{justify-content:center;width:100%}
 
 /* ---------- mini player (fixed, above tabbar) ---------- */
 .miniplayer{
@@ -1081,7 +1085,7 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
      ========================================================= */
   const LS_KEY = 'pickleMusic.v1';
   // 이 빌드의 버전 — 서버 index.html 의 <meta name="app-build"> 와 다르면 새 판이 올라온 것
-  const APP_BUILD_VERSION = '2026-12-16.4';
+  const APP_BUILD_VERSION = '2026-12-16.5';
   // 사운드 UI는 없다 — 늘 100%로 재생하고 기기 볼륨 키로 맞춘다
   const PLAY_VOLUME = 1;
   const $ = (s, r = document) => r.querySelector(s);
@@ -4782,6 +4786,12 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
         '<div class="lbl"><b>백그라운드 재생</b><span>잠금화면·다른 앱을 써도 소리가 이어지도록 준비합니다.</span></div>' +
         '<button class="switch" id="setPreferAudio" type="button" role="switch" aria-checked="' + (s.preferAudio ? 'true' : 'false') + '" aria-label="백그라운드 재생"></button>' +
       '</div>' +
+      '<div class="set-sec">앱 업데이트</div>' +
+      '<div class="set-row upd" id="setUpdateRow">' +
+        '<div class="lbl"><b>현재 버전 <b class="ver" id="setVersion">' + APP_BUILD_VERSION + '</b></b>' +
+        '<span>새 판이 올라왔는지 확인하고, 캐시를 비워 최신 화면을 다시 받아 옵니다. 재생리스트와 설정은 그대로 남습니다.</span></div>' +
+        '<button class="btn upd-btn" type="button" id="setUpdateBtn">업데이트 확인 · 새로고침</button>' +
+      '</div>' +
       '<div class="set-foot">' +
         '<button class="btn primary" type="button" id="setSave">저장</button>' +
       '</div>';
@@ -4798,6 +4808,11 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     };
 
     $('#mClose').onclick = closeModal;
+
+    const updBtn = $('#setUpdateBtn');
+    if (updBtn) updBtn.onclick = () => { checkAndRefreshApp(); };
+    const verEl = $('#setVersion');
+    if (verEl) verEl.textContent = APP_BUILD_VERSION;
 
     const save = $('#setSave');
     if (save) save.onclick = () => {
@@ -5188,6 +5203,39 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     try { location.reload(); } catch (_) { updateReloading = false; }
   }
 
+  /* =========================================================
+     설정 안 「업데이트 확인 · 새로고침」
+     — 홈 화면 바로가기나 PWA 는 예전 HTML 을 붙들고 있는 경우가 있어
+       그냥 새로고침해도 옛 화면이 뜬다. 그래서
+         1) 서버의 index.html 을 캐시 없이 먼저 받아 빌드 버전을 확인해 알려 주고
+         2) 주소에 새 값을 붙여(?_v=…) 캐시를 건너뛰고 다시 받아 온다.
+       재생리스트·설정·캐시는 localStorage 에 있으므로 그대로 남는다.
+     ========================================================= */
+  const FRESH_RELOAD_DELAY_MS = 260;   // 안내 문구를 눈으로 볼 틈
+
+  function hardReload() {
+    try {
+      if (String(location.protocol) === 'file:') { location.reload(); return; }   // 파일로 열었으면 새로고침만
+      location.replace(String(location.pathname) + '?_v=' + Date.now());
+    } catch (_) {
+      try { location.reload(); } catch (__) { /* 새로고침을 막는 브라우저는 그냥 둔다 */ }
+    }
+  }
+
+  async function checkAndRefreshApp() {
+    let remote = null;
+    if (isRemoteHttp) {
+      try {
+        const r = await fetch(String(location.pathname) + '?_t=' + Date.now(), { cache: 'no-store' });
+        if (r && r.ok) remote = parseBuildMeta(await r.text());
+      } catch (_) { remote = null; }              // 확인이 실패해도 새로고침은 그대로 한다
+    }
+    const fresh = !!remote && remote !== APP_BUILD_VERSION;
+    toast(fresh ? '새 버전 적용 중…' : '최신 버전입니다 · 새로고침');
+    setTimeout(hardReload, FRESH_RELOAD_DELAY_MS);
+    return { version: remote, fresh: fresh };
+  }
+
   async function checkForUpdate(opts) {
     const force = !!(opts && opts.force);
     if (!isRemoteHttp) return false;
@@ -5536,6 +5584,7 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     APP_ICON_SVG,
     APP_BUILD_VERSION, appBuild: APP_BUILD_VERSION,
     checkForUpdate, fetchRemoteBuild, isNewBuild, parseBuildMeta, applyUpdate, showUpdateBar, hideUpdateBar,
+    checkAndRefreshApp, hardReload, FRESH_RELOAD_DELAY_MS,
     resetUpdate: () => { updateReloading = false; updateBaseline = null; lastUpdateCheckAt = 0; pendingUpdate = null; hideUpdateBar(); },
     get pendingUpdate() { return pendingUpdate; },
     get updateBaseline() { return updateBaseline; },
