@@ -11,7 +11,7 @@
 <meta name="application-name" content="픽클 뮤직">
 <meta name="description" content="곡을 검색해 플레이리스트에 담고, 가사를 보며 듣는 음악 감상 웹앱">
 <!-- 새 빌드 감지용 버전 표식: index.html과 APP_BUILD_VERSION이 다르면 새 판이 올라온 것 -->
-<meta name="app-build" content="2026-12-16.6">
+<meta name="app-build" content="2026-12-16.7">
 <title>픽클 뮤직 · 음악 감상</title>
 <style>
 :root{
@@ -582,6 +582,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 .set-row.upd{flex-direction:column;align-items:stretch;gap:9px}
 .set-row.upd .lbl b .ver{display:inline-block;margin-left:2px;font-family:ui-monospace,"D2Coding",Menlo,monospace;font-size:11px;font-weight:800;color:#0b5f74;background:#e8f8fb;border-radius:6px;padding:1px 6px;font-variant-numeric:tabular-nums}
 .set-row.upd .upd-btn{justify-content:center;width:100%}
+.set-row.upd .upd-time{font-size:11px;color:var(--faint);text-align:center;font-variant-numeric:tabular-nums;letter-spacing:.01em}
 
 /* ---------- mini player (fixed, above tabbar) ---------- */
 .miniplayer{
@@ -1092,7 +1093,7 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
      ========================================================= */
   const LS_KEY = 'pickleMusic.v1';
   // 이 빌드의 버전 — 서버 index.html 의 <meta name="app-build"> 와 다르면 새 판이 올라온 것
-  const APP_BUILD_VERSION = '2026-12-16.6';
+  const APP_BUILD_VERSION = '2026-12-16.7';
   // 사운드 UI는 없다 — 늘 100%로 재생하고 기기 볼륨 키로 맞춘다
   const PLAY_VOLUME = 1;
   const $ = (s, r = document) => r.querySelector(s);
@@ -4535,7 +4536,7 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
      화면 전환 — 안드로이드·브라우저 뒤로가기와 연결
      열린 층(탭 → 지금 재생 시트 → 모달)마다 history 한 칸을 둔다.
      뒤로가기: 모달 → 시트 → 홈 탭 순서로 하나씩 닫히고,
-     홈에 아무 창도 없을 때만 페이지를 실제로 나간다.
+     홈에서 한 번 더 누르면 앱을 붙잡지 않고 그대로 닫힌다(종료).
      ========================================================= */
   const histOk = (() => {
     try { return !!(window.history && history.pushState && history.back); } catch (_) { return false; }
@@ -4586,12 +4587,18 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
   function navPopped() { if (navStack.length) navStack.pop(); }
 
   function onPopState() {
-    if (selfPop > 0) { selfPop--; return; }   // 앱이 부른 back — UI는 이미 닫혔다
     const layers = navLayers();               // [탭, 시트, 모달] — 위에 있는 것부터
+    // 홈 탭이고 시트·모달도 모두 닫혀 있으면 뒤로가기 = 앱 종료.
+    //  여기서 history 를 다시 쌓지(pushState) 않아야 브라우저가 이전 기록으로 나가 앱이 닫힌다.
+    if (!layers.length) {
+      navStack.length = 0;
+      selfPop = 0;
+      return;
+    }
+    if (selfPop > 0) { selfPop--; return; }   // 앱이 부른 back — UI는 이미 닫혔다
     if (layers.indexOf('modal') >= 0) { closeModal({ fromPop: true }); return; }
     if (layers.indexOf('sheet') >= 0) { closeSheet({ fromPop: true }); return; }
     if (layers.indexOf('tab') >= 0) { setView('home', { fromPop: true }); return; }
-    // 홈에 아무 창도 없으면 그대로 뒤로 나간다 (브라우저 기본 동작)
   }
 
   function openSheet() {
@@ -4797,12 +4804,14 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
         '<div class="lbl"><b>현재 버전 <b class="ver" id="setVersion">' + APP_BUILD_VERSION + '</b></b>' +
         '<span>새 판이 올라왔는지 확인하고, 캐시를 비워 최신 화면을 다시 받아 옵니다. 재생리스트와 설정은 그대로 남습니다.</span></div>' +
         '<button class="btn upd-btn" type="button" id="setUpdateBtn">업데이트 확인 · 새로고침</button>' +
+        '<span class="upd-time" id="setUpdateTime">아직 업데이트를 확인한 적이 없어요</span>' +
       '</div>' +
       '<div class="set-foot">' +
         '<button class="btn primary" type="button" id="setSave">저장</button>' +
       '</div>';
 
     mountModal(inner);
+    paintUpdateCheckTime();     // 마지막으로 확인한 년·월·일·시:분 (저장된 값)
 
     const autoBtn = $('#setAutoFull');
     if (autoBtn) autoBtn.onclick = () => {
@@ -5219,6 +5228,44 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
      ========================================================= */
   const FRESH_RELOAD_DELAY_MS = 260;   // 안내 문구를 눈으로 볼 틈
 
+  /* =========================================================
+     설정 안 「마지막 확인」 시각
+     — 버튼을 누른 순간을 한국시간 년.월.일 시:분 으로 남긴다.
+       새로고침으로 화면이 다시 그려져도 localStorage 에서 되살린다.
+     ========================================================= */
+  const UPDATE_CHECK_KEY = 'pickleMusic.lastUpdateCheck';
+  const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+  const STAMP_RE = /^\d{4}\.\d{2}\.\d{2} \d{2}:\d{2}$/;
+
+  function fmtKstStamp(ms) {
+    const d = new Date((typeof ms === 'number' ? ms : Date.now()) + KST_OFFSET_MS);
+    const p = (n) => String(n).padStart(2, '0');
+    return d.getUTCFullYear() + '.' + p(d.getUTCMonth() + 1) + '.' + p(d.getUTCDate()) +
+      ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes());
+  }
+
+  function loadUpdateCheck() {
+    try {
+      const v = String(localStorage.getItem(UPDATE_CHECK_KEY) || '').trim();
+      return STAMP_RE.test(v) ? v : '';
+    } catch (_) { return ''; }
+  }
+
+  function paintUpdateCheckTime(stamp) {
+    const el = $('#setUpdateTime');
+    const at = stamp || loadUpdateCheck();
+    const txt = at ? '마지막 확인: ' + at : '아직 업데이트를 확인한 적이 없어요';
+    if (el) el.textContent = txt;
+    return txt;
+  }
+
+  function recordUpdateCheck(ms) {
+    const stamp = fmtKstStamp(ms);
+    try { localStorage.setItem(UPDATE_CHECK_KEY, stamp); } catch (_) {}
+    paintUpdateCheckTime(stamp);
+    return stamp;
+  }
+
   function hardReload() {
     try {
       if (String(location.protocol) === 'file:') { location.reload(); return; }   // 파일로 열었으면 새로고침만
@@ -5229,6 +5276,8 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
   }
 
   async function checkAndRefreshApp() {
+    // 누른 순간을 먼저 남기고 화면에 보여 준다 — 새로고침 뒤에도 그대로 남는다
+    const checkedAt = recordUpdateCheck();
     let remote = null;
     if (isRemoteHttp) {
       try {
@@ -5239,7 +5288,7 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     const fresh = !!remote && remote !== APP_BUILD_VERSION;
     toast(fresh ? '새 버전 적용 중…' : '최신 버전입니다 · 새로고침');
     setTimeout(hardReload, FRESH_RELOAD_DELAY_MS);
-    return { version: remote, fresh: fresh };
+    return { version: remote, fresh: fresh, checkedAt: checkedAt };
   }
 
   /* =========================================================
@@ -5615,6 +5664,7 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     APP_BUILD_VERSION, appBuild: APP_BUILD_VERSION,
     checkForUpdate, fetchRemoteBuild, isNewBuild, parseBuildMeta, applyUpdate, showUpdateBar, hideUpdateBar,
     checkAndRefreshApp, hardReload, FRESH_RELOAD_DELAY_MS,
+    UPDATE_CHECK_KEY, fmtKstStamp, loadUpdateCheck, recordUpdateCheck, paintUpdateCheckTime,
     refreshChart, CHART_DATE,
     resetUpdate: () => { updateReloading = false; updateBaseline = null; lastUpdateCheckAt = 0; pendingUpdate = null; hideUpdateBar(); },
     get pendingUpdate() { return pendingUpdate; },
