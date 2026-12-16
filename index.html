@@ -11,7 +11,7 @@
 <meta name="application-name" content="픽클 뮤직">
 <meta name="description" content="곡을 검색해 플레이리스트에 담고, 가사를 보며 듣는 음악 감상 웹앱">
 <!-- 새 빌드 감지용 버전 표식: index.html과 APP_BUILD_VERSION이 다르면 새 판이 올라온 것 -->
-<meta name="app-build" content="2026-12-16.7">
+<meta name="app-build" content="v1.8">
 <title>픽클 뮤직 · 음악 감상</title>
 <style>
 :root{
@@ -895,11 +895,6 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
         <span class="chip preview" id="chartPlayable">재생 가능 100곡</span>
       </div>
       <div class="chart-acts">
-        <button class="btn primary" id="btnChartAll" type="button">
-          <svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5z"/></svg>
-          TOP 100 전체 담기
-        </button>
-        <button class="btn" id="btnChart20" type="button">상위 20곡 담기</button>
         <button class="btn ghost" id="btnChartShuffle" type="button">차트 셔플</button>
       </div>
     </div>
@@ -1093,7 +1088,7 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
      ========================================================= */
   const LS_KEY = 'pickleMusic.v1';
   // 이 빌드의 버전 — 서버 index.html 의 <meta name="app-build"> 와 다르면 새 판이 올라온 것
-  const APP_BUILD_VERSION = '2026-12-16.7';
+  const APP_BUILD_VERSION = 'v1.8';
   // 사운드 UI는 없다 — 늘 100%로 재생하고 기기 볼륨 키로 맞춘다
   const PLAY_VOLUME = 1;
   const $ = (s, r = document) => r.querySelector(s);
@@ -4189,22 +4184,6 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     return true;
   }
 
-  // 차트 상위 n곡을 담고 바로 이어서 재생
-  function chartAddAndPlay(n) {
-    const list = chartTracks.slice(0, n);
-    let added = 0;
-    bulkAdd = true;
-    try { list.forEach((t) => { if (addToQueue(t, { silent: true })) added++; }); }
-    finally { bulkAdd = false; }
-    saveState();
-    renderAll();
-    if (added) toast(added + '곡을 담았어요.');
-    else toast('이미 다 담겨 있어요 · 바로 재생할게요');
-    const first = state.queue.find((q) => q.uid === list[0].uid) || list[0];
-    prefetchTrack(first, 150);
-    playTrack(first);
-  }
-
   // 첫 실행: 멜론 TOP 100 상위 곡을 기본 플레이리스트에 미리 담아 둔다
   function seedChart() {
     const seed = chartTracks.slice(0, 10);
@@ -5393,9 +5372,7 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     // 멜론 TOP 100 차트
     const goChart = $('#btnGoChart');
     if (goChart) goChart.onclick = () => setView('chart');
-    const cAll = $('#btnChartAll'), c20 = $('#btnChart20'), cSh = $('#btnChartShuffle');
-    if (cAll) cAll.onclick = () => chartAddAndPlay(100);
-    if (c20) c20.onclick = () => chartAddAndPlay(20);
+    const cSh = $('#btnChartShuffle');
     if (cSh) cSh.onclick = () => {
       if (!chartTracks.length) return;
       const list = shuffleArray(chartTracks.slice());
@@ -5634,7 +5611,7 @@ body.sheet-open #toasts{bottom:auto;top:calc(54px + var(--safe-b))}
     toggleQueue, toggleBtnHtml, REC_CURATION, recTracks, renderGreeting,
     setView, openSheet, closeSheet, showSearchBlock, serialize, doSearch,
     MELON_TOP100, chartTracks, chartTrack, searchBuiltin, itunesSearch, isRemoteHttp,
-    renderChart, chartAddAndPlay, seedChart, findTrack, playTrack, openTrackModal,
+    renderChart, seedChart, findTrack, playTrack, openTrackModal,
     openSettingsModal, DEFAULT_PIPED, DEFAULT_INVIDIOUS,
     isSameTrack, dedupeTracks, queueMatch, shuffleArray, randomPlayQueue, playFromRow, onListClick,
     parseListLine, parsePlaylistText, listMatchScore, bestListMatch, matchListLines, openImportListModal,
