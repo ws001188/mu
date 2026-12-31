@@ -2876,7 +2876,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
       streamCache[videoId] = { at: Date.now(), streams: streams };
       // 검증 전 주소는 영구 캐시에 쓰지 않는다 — 실제로 재생에 성공한 주소만 tryAudioStream 이 저장한다
       // (v2.1은 여기서 조회 결과 1순위를 저장해, 막힌 직접 주소가 검증된 주소를 덮어썼다)
-      preloadQueueAudio(state.queue.slice(0, 2));   // 도착한 만큼 선로딩 풀도 채운다
+      refreshPreloadPool();   // 도착한 만큼 선로딩 풀도 채운다(다음 곡 우선)
     }
     return streams || [];
   }
@@ -3210,8 +3210,8 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
       nextAudio.src = url;
       nextAudio.load();
     } catch (_) {}
-    // nextAudio 하나로는 '다음 곡 + 그다음'을 못 담으니 풀도 함께 채운다
-    preloadQueueAudio(state.queue.slice(0, 2).concat([track]));
+    // nextAudio 하나로는 '다음 곡 + 그다음'을 못 담기 때문에 선로딩 풀은 따로 관리된다
+    // (풀의 우선순위는 prefetchUpcoming · refreshPreloadPool 이 정한다 — 여기서 건드리면 곡마다 밀려난다)
   }
 
   /* =========================================================
@@ -3326,16 +3326,29 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     } catch (_) { return false; }
   }
 
-  function preloadQueueAudio(tracks) {
-    const seen = [];
-    for (const t of (tracks || [])) {
-      if (!t || t.local) continue;
-      if (seen.some((u) => u && u.uid === t.uid)) continue;
-      seen.push(t);
+  // 다음에 누를 가능성이 큰 곡 3개: 지금 곡의 다음 2곡 → 재생리스트 처음부터
+  function desiredPreloadTracks() {
+    const out = [];
+    const push = (t) => { if (t && !t.local && !out.some((x) => x.uid === t.uid)) out.push(t); };
+    upcomingTracks(currentTrack, 2).forEach(push);
+    const curHit = currentTrack ? queueMatch(currentTrack) : null;
+    for (const t of state.queue) {
+      if (out.length >= PRELOAD_POOL_MAX) break;
+      if (curHit && t && t.uid === curHit.uid) continue;
+      push(t);
     }
+    return out.slice(0, PRELOAD_POOL_MAX);
+  }
+
+  function refreshPreloadPool() {
+    preloadQueueAudio(desiredPreloadTracks());
+  }
+
+  function preloadQueueAudio(tracks) {
     // 원하는 곡들의 주소 (검증 캐시 우선, 없으면 세션 후보 1순위 — 이제 프록시 주소가 먼저다)
     const want = [];
-    for (const t of seen) {
+    for (const t of (tracks || [])) {
+      if (!t || t.local) continue;
       const vid = t.yt || ((state.ytCache[ytKeyOf(t)] || {}).id || '');
       if (!vid) continue;
       const hit = cachedStreamUrl(vid);
@@ -3346,10 +3359,17 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
       if (want.indexOf(url) >= 0) continue;
       want.push(url);
     }
-    // 이미 풀에 있는 주소는 그대로 두고, 없는 것만 채운다 — 풀이 차면 오래된 것부터 내보낸다
-    for (const url of want) {
+    // 풀에 둘 것은 우선순위 상위 3개뿐 — 목록 밖으로 밀린 것은 내보낸다
+    const desired = want.slice(0, PRELOAD_POOL_MAX);
+    for (let i = preloadPool.length - 1; i >= 0; i--) {
+      const a = preloadPool[i];
+      if (!a) continue;
+      if (desired.indexOf(a.__src) >= 0) continue;
+      preloadPool.splice(i, 1);
+      dropPoolAudio(a);
+    }
+    for (const url of desired) {
       if (preloadPool.some((a) => a && a.__src === url)) continue;
-      if (preloadPool.length >= PRELOAD_POOL_MAX) dropPoolAudio(preloadPool.shift());
       try {
         const a = new Audio();
         a.preload = 'auto';
