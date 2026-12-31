@@ -11,7 +11,7 @@
 <meta name="application-name" content="픽클 뮤직">
 <meta name="description" content="곡을 검색해 플레이리스트에 담고, 가사를 보며 듣는 음악 감상 웹앱">
 <!-- 새 빌드 감지용 버전 표식: index.html과 APP_BUILD_VERSION이 다르면 새 판이 올라온 것 -->
-<meta name="app-build" content="v2.0">
+<meta name="app-build" content="v2.1">
 <title>픽클 뮤직 · 음악 감상</title>
 <style>
 :root{
@@ -1168,7 +1168,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
      ========================================================= */
   const LS_KEY = 'pickleMusic.v1';
   // 이 빌드의 버전 — 서버 index.html 의 <meta name="app-build"> 와 다르면 새 판이 올라온 것
-  const APP_BUILD_VERSION = 'v2.0';
+  const APP_BUILD_VERSION = 'v2.1';
 
   /* =========================================================
      호스팅 배지 회피 (deed.page)
@@ -1939,7 +1939,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
   };
 
   let currentTrack = null;
-  let pendingRemoval = null;  // {uid, track, left, timer, ticker} — 3초 삭제 유예 중인 곡
+  const pendingRemovals = new Map();  // uid → {uid, track, left, timer, ticker} — 곡마다 독립된 3초 삭제 유예
   let engine = null;          // 'html5' | 'yt'
   let srcType = null;         // 'local' | 'stream' | 'yt' | 'preview'
   let playing = false;
@@ -3048,8 +3048,9 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     const out = [];
     if (!q.length) return out;
     let base = state.index;
-    if (base < 0 && track) base = q.findIndex((t) => t && t.uid === track.uid);
-    if (base < 0) base = 0;
+    // 재생리스트 밖의 곡을 재생만 하는 중이면(state.index = -1) 다음 곡은 재생리스트 첫 곡
+    if (base < 0 && track) base = q.findIndex((t) => t && (t.uid === track.uid || isSameTrack(t, track)));
+    if (base < -1) base = -1;
     for (let step = 1; step <= (count || 2); step++) {
       let i = base + step;
       if (state.settings.shuffle) i = Math.floor(Math.random() * q.length);
@@ -3399,9 +3400,15 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
   async function playTrack(track) {
     if (!track) return;
     userPaused = false;
-    const i = state.queue.findIndex((t) => t.uid === track.uid);
-    if (i >= 0) state.index = i;
-    currentTrack = track;
+    // 재생리스트에 담긴 곡이면 그 항목으로, 담기지 않은 곡이면 그 곡만 재생한다(담지 않음)
+    const hit = queueMatch(track);
+    if (hit) {
+      state.index = state.queue.indexOf(hit);
+      track = currentTrack = hit;
+    } else {
+      state.index = -1;
+      currentTrack = track;
+    }
     renderPlayer();
     renderQueue();
     renderRecent();
@@ -4105,7 +4112,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
       } else {
         hint.className = 'hint';
         hint.textContent = state.results.length + '곡을 찾았어요.' +
-          (chartHits.length ? ' 멜론 TOP 100에서 ' + chartHits.length + '곡은 바로 재생돼요.' : ' 곡을 누르면 바로 담아서 재생하고, ＋로 목록에만 담을 수 있어요.');
+          (chartHits.length ? ' 멜론 TOP 100에서 ' + chartHits.length + '곡은 바로 재생돼요.' : ' 곡을 누르면 바로 재생돼요. 재생리스트에 담으려면 ＋를 누르세요.');
       }
     }
     if (!state.results.length) { if (list) list.innerHTML = ''; }
@@ -4164,7 +4171,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     if (!n) { list.innerHTML = ''; return; }
     const ic = rowActionIcons();
     list.innerHTML = state.pageResults.map((t) => {
-      const cur = currentTrack && currentTrack.uid === t.uid;
+      const cur = !!(currentTrack && isSameTrack(currentTrack, t));
       return '<li class="row sp-row' + (cur ? ' current' : '') + '" data-uid="' + t.uid + '" data-ctx="searchpage">' +
         '<img class="thumb" src="' + esc(coverOf(t)) + '" alt="" loading="lazy" data-act="play">' +
         '<div class="body" data-act="play"><div class="t">' + esc(t.title) + '</div>' +
@@ -4296,7 +4303,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     const ic = rowActionIcons();
     const hit = queueMatch(t);
     const inQ = !!hit;
-    const pend = pendingRemoval && hit && pendingRemoval.uid === hit.uid ? pendingRemoval : null;
+    const pend = hit ? (pendingRemovals.get(hit.uid) || null) : null;
     if (pend) {
       const l2 = '삭제 취소 (' + pend.left + '초)';
       return '<button class="icon-btn toggle added pending" type="button" data-act="toggle" data-uid="' + t.uid + '" ' +
@@ -4313,7 +4320,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     const ic = rowActionIcons();
     const hit = queueMatch(t);
     const inQ = !!hit;
-    const pend = pendingRemoval && hit && pendingRemoval.uid === hit.uid ? pendingRemoval : null;
+    const pend = hit ? (pendingRemovals.get(hit.uid) || null) : null;
     if (pend) {
       const l2 = '삭제 취소 (' + pend.left + '초)';
       return '<button class="chart-add pending" type="button" data-act="toggle" data-uid="' + t.uid + '" ' +
@@ -4334,7 +4341,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     if (!state.results.length) { list.innerHTML = ''; return; }
     const ic = rowActionIcons();
     list.innerHTML = state.results.map((t) => {
-      const cur = currentTrack && currentTrack.uid === t.uid;
+      const cur = !!(currentTrack && isSameTrack(currentTrack, t));
       return '<li class="row' + (cur ? ' current' : '') + '" data-uid="' + t.uid + '" data-ctx="search">' +
         '<img class="thumb" src="' + esc(coverOf(t)) + '" alt="" loading="lazy" data-act="play">' +
         '<div class="body" data-act="play"><div class="t">' + esc(t.title) + '</div>' +
@@ -4356,7 +4363,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     if (!list) return;
     const ic = rowActionIcons();
     list.innerHTML = state.queue.map((t, i) => {
-      const cur = currentTrack && currentTrack.uid === t.uid;
+      const cur = !!(currentTrack && isSameTrack(currentTrack, t));
       return '<li class="row' + (cur ? ' current' : '') + '" data-uid="' + t.uid + '" data-ctx="queue" data-i="' + i + '">' +
         '<img class="thumb" src="' + esc(coverOf(t)) + '" alt="" loading="lazy" data-act="play">' +
         '<div class="body" data-act="play"><div class="t">' + (cur ? '▶ ' : '') + esc(t.title) + '</div>' +
@@ -4402,7 +4409,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     }
     list.innerHTML = items.map((t) => {
       const inQ = state.queue.some((x) => x.uid === t.uid);
-      const cur = currentTrack && currentTrack.uid === t.uid;
+      const cur = !!(currentTrack && isSameTrack(currentTrack, t));
       const rk = t.chart.rank;
       const rkCls = rk === 1 ? ' top top1' : rk === 2 ? ' top top2' : rk === 3 ? ' top top3' : (rk <= 10 ? ' top' : '');
       return '<li class="row chart-row' + (cur ? ' current' : '') + (t.previewUrl || t.yt ? '' : ' soon') + '" data-uid="' + t.uid + '" data-ctx="chart">' +
@@ -4462,7 +4469,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     if (!list) return;
     const ic = rowActionIcons();
     list.innerHTML = state.recent.map((t) => {
-      const cur = currentTrack && currentTrack.uid === t.uid;
+      const cur = !!(currentTrack && isSameTrack(currentTrack, t));
       return '<li class="row' + (cur ? ' current' : '') + '" data-uid="' + t.uid + '" data-ctx="recent">' +
         '<img class="thumb" src="' + esc(coverOf(t)) + '" alt="" loading="lazy" data-act="play">' +
         '<div class="body" data-act="play"><div class="t">' + esc(t.title || '제목 없음') + '</div>' +
@@ -4493,7 +4500,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
       if (!items.length) { list.innerHTML = ''; return; }
       const ic = rowActionIcons();
       list.innerHTML = items.map((t) => {
-        const cur = currentTrack && currentTrack.uid === t.uid;
+        const cur = !!(currentTrack && isSameTrack(currentTrack, t));
         return '<li class="row' + (cur ? ' current' : '') + '" data-uid="' + t.uid + '" data-ctx="rec">' +
           '<img class="thumb" src="' + esc(coverOf(t)) + '" alt="" loading="lazy" data-act="play">' +
           '<div class="body" data-act="play"><div class="t">' + esc(t.title) + '</div>' +
@@ -4529,8 +4536,9 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     const ico = $('#btnSheetToggleIco');
     const ic = rowActionIcons();
     const t = currentTrack;
-    const pend = t && pendingRemoval && pendingRemoval.uid === t.uid ? pendingRemoval : null;
-    const inQ = !!(t && state.queue.some((q) => q && q.uid === t.uid));
+    const hit = t ? queueMatch(t) : null;
+    const pend = hit ? (pendingRemovals.get(hit.uid) || null) : null;
+    const inQ = !!hit;
     btn.classList.toggle('added', !!inQ && !pend);
     btn.classList.toggle('pending', !!pend);
     btn.setAttribute('aria-pressed', inQ ? 'true' : 'false');
@@ -4552,29 +4560,51 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
 
   /* =========================================================
      재클릭 3초 유예 삭제 (그 안에 한 번 더 누르면 취소)
+     — 곡마다 3초 카운트다운을 따로 가진다(Map: uid → 항목).
+       여러 곡을 연달아 눌러도 서로 기다리지 않고 같은 시간에
+       각자 대기·취소·삭제된다.
      ========================================================= */
   function snackbarEls() {
     return { bar: $('#snackbar'), title: $('#snackTitle'), sub: $('#snackSub'), undo: $('#snackUndo'), line: $('#snackBar') };
   }
 
-  function showSnackbar(track) {
-    const el = snackbarEls();
-    if (!el.bar) return;
-    if (el.title) el.title.textContent = '“' + (track.title || '곡') + '” 삭제 예정';
-    if (el.sub && pendingRemoval) el.sub.textContent = pendingRemoval.left + '초 뒤 재생리스트에서 빠져요 · 누르면 취소';
-    if (el.line) { el.line.style.transition = 'none'; el.line.style.transform = 'scaleX(1)'; }
-    el.bar.hidden = false;
+  // 대기 중인 곡들 — 먼저 누른 곡이 앞 (Map 삽입 순서)
+  function pendingEntries() {
+    return Array.from(pendingRemovals.values());
   }
 
-  function tickSnackbar(left) {
+  // 스낵바는 대기 중인 곡들 중 '가장 먼저 빠질 곡'을 기준으로 남은 시간을 보여 준다.
+  function renderSnackbar(opts) {
     const el = snackbarEls();
-    if (!el.bar || el.bar.hidden) return;
-    if (el.sub) el.sub.textContent = left + '초 뒤 재생리스트에서 빠져요 · 누르면 취소';
-    if (el.line) {
-      const pct = Math.max(0, Math.min(1, left / (PENDING_DELETE_MS / 1000)));
-      el.line.style.transition = 'transform .9s linear';
-      el.line.style.transform = 'scaleX(' + pct + ')';
+    if (!el.bar) return;
+    const list = pendingEntries();
+    if (!list.length) { el.bar.hidden = true; return; }
+    const first = list[0];
+    if (list.length === 1) {
+      if (el.title) el.title.textContent = '“' + (first.track.title || '곡') + '” 삭제 예정';
+      if (el.sub) el.sub.textContent = first.left + '초 뒤 재생리스트에서 빠져요 · 누르면 취소';
+      if (el.undo) el.undo.textContent = '취소';
+    } else {
+      if (el.title) el.title.textContent = list.length + '곡 삭제 예정';
+      if (el.sub) {
+        const rest = list.length - 1;
+        el.sub.textContent = '“' + (first.track.title || '곡') + '” ' + first.left + '초 뒤 빠져요 · ' +
+          (rest === 1 ? '“' + (list[1].track.title || '곡') + '”도 대기 중' : '외 ' + rest + '곡 대기 중') +
+          ' · 누르면 전체 취소';
+      }
+      if (el.undo) el.undo.textContent = '전체 취소';
     }
+    if (el.line) {
+      const pct = Math.max(0, Math.min(1, first.left / (PENDING_DELETE_MS / 1000)));
+      if (opts && opts.resetLine) {
+        el.line.style.transition = 'none';
+        el.line.style.transform = 'scaleX(1)';
+      } else {
+        el.line.style.transition = 'transform .9s linear';
+        el.line.style.transform = 'scaleX(' + pct + ')';
+      }
+    }
+    el.bar.hidden = false;
   }
 
   function hideSnackbar() {
@@ -4582,17 +4612,25 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     if (el.bar) el.bar.hidden = true;
   }
 
-  // 삭제 예정 상태의 목록 버튼·시트 버튼의 숫자만 갱신 (전체 재렌더 없이)
+  // 버튼이 가리키는 곡의 삭제 대기 항목 (없으면 null)
+  function pendingForButton(btn) {
+    const own = btn.dataset && btn.dataset.uid ? btn.dataset.uid : '';
+    const li = btn.closest ? btn.closest('[data-uid]') : null;
+    const id = own || (li && li.dataset ? li.dataset.uid : '');
+    if (!id) return null;
+    const trk = findTrack(id, li && li.dataset ? li.dataset.ctx : '');
+    const hit = trk ? queueMatch(trk) : null;
+    return hit ? (pendingRemovals.get(hit.uid) || null) : null;
+  }
+
+  // 삭제 예정 상태의 목록 버튼·시트 버튼 숫자만 갱신 (대기 중인 모든 곡을 한 번에)
   function paintPendingButtons() {
-    if (!pendingRemoval) return;
-    const uidv = pendingRemoval.uid;
-    const left = pendingRemoval.left;
-    const label = '삭제 취소 (' + left + '초)';
+    if (!pendingRemovals.size) return;
     $$('[data-act="toggle"]').forEach((btn) => {
-      const own = btn.dataset && btn.dataset.uid ? btn.dataset.uid : '';
-      const li = btn.closest ? btn.closest('[data-uid]') : null;
-      const id = own || (li && li.dataset ? li.dataset.uid : '');
-      if (id !== uidv) return;
+      const item = pendingForButton(btn);
+      if (!item) return;
+      const left = item.left;
+      const label = '삭제 취소 (' + left + '초)';
       const lbl = btn.querySelector ? btn.querySelector('.ca-lbl') : null;
       const ico = btn.querySelector ? btn.querySelector('.ca-ico') : null;
       if (lbl) { lbl.textContent = left + '초'; if (ico) ico.textContent = '✕'; }
@@ -4604,53 +4642,78 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     updateSheetToggle();
   }
 
-  function cancelPendingRemoval(opts) {
-    if (!pendingRemoval) return false;
-    const item = pendingRemoval;
-    pendingRemoval = null;
+  function clearPendingItem(item) {
+    if (!item) return;
     clearTimeout(item.timer);
     clearInterval(item.ticker);
+    pendingRemovals.delete(item.uid);
+  }
+
+  function clearAllPendingRemovals() {
+    pendingEntries().forEach(clearPendingItem);
     hideSnackbar();
+  }
+
+  // uid 를 주면 그 곡만 취소, uid 없이 부르면(스낵바 취소 버튼) 대기 중인 곡을 모두 취소
+  function cancelPendingRemoval(uid, opts) {
+    if (uid && typeof uid === 'object') { opts = uid; uid = null; }
+    if (!uid) {
+      const items = pendingEntries();
+      if (!items.length) return false;
+      items.forEach(clearPendingItem);
+      hideSnackbar();
+      renderAll();
+      if (!(opts && opts.quiet)) {
+        toast(items.length === 1
+          ? ('삭제를 취소했어요. “' + (items[0].track.title || '곡') + '”은(는) 재생리스트에 그대로 있어요.')
+          : ('삭제를 취소했어요. ' + items.length + '곡 모두 재생리스트에 그대로 있어요.'));
+      }
+      return true;
+    }
+    const item = pendingRemovals.get(uid);
+    if (!item) return false;
+    clearPendingItem(item);
+    renderSnackbar();
     renderAll();
     if (!(opts && opts.quiet)) toast('삭제를 취소했어요. “' + (item.track.title || '곡') + '”은(는) 재생리스트에 그대로 있어요.');
     return true;
   }
 
   function scheduleRemoval(track) {
+    if (!track || !track.uid) return null;
+    if (pendingRemovals.has(track.uid)) return pendingRemovals.get(track.uid);
     const item = { uid: track.uid, track: track, left: PENDING_DELETE_MS / 1000, timer: null, ticker: null };
-    pendingRemoval = item;
+    pendingRemovals.set(track.uid, item);
     renderAll();              // 버튼이 '삭제 예정 3' 상태로 바뀐다
-    showSnackbar(track);
+    renderSnackbar({ resetLine: pendingRemovals.size === 1 });
     item.ticker = setInterval(() => {
-      if (pendingRemoval !== item) return;
+      if (pendingRemovals.get(item.uid) !== item) return;
       item.left = Math.max(0, item.left - 1);
-      if (item.left > 0) { tickSnackbar(item.left); paintPendingButtons(); }
+      if (item.left > 0) { renderSnackbar(); paintPendingButtons(); }
     }, 1000);
     item.timer = setTimeout(() => {
-      if (pendingRemoval !== item) return;
-      pendingRemoval = null;
+      if (pendingRemovals.get(item.uid) !== item) return;
       clearInterval(item.ticker);
-      hideSnackbar();
+      pendingRemovals.delete(item.uid);
       removeFromQueue(item.uid, { quiet: true });
+      renderSnackbar();       // 다른 곡이 아직 대기 중이면 그 곡 기준으로 계속 보여 준다
       toast('재생리스트에서 “' + (item.track.title || '곡') + '”을(를) 뺐어요.');
-      renderAll();
     }, PENDING_DELETE_MS);
+    return item;
   }
 
-  // ＋ ↔ ✓ 한 버튼으로 담기/빼기 (빼기는 3초 유예 → 취소 가능)
+  // ＋ ↔ ✓ 한 버튼으로 담기/빼기 (빼기는 곡마다 3초 유예 → 취소 가능)
   function toggleQueue(track) {
     if (!track) return;
     const hit = queueMatch(track);
     if (!hit) {
-      if (pendingRemoval) cancelPendingRemoval({ quiet: true });
       addToQueue(track, { silent: true });
       toast('재생리스트에 “' + (track.title || '곡') + '”을(를) 담았어요.');
       renderAll();
       return;
     }
-    // 이미 담긴 곡: 즉시 삭제하지 않고 3초 유예 — 그 안에 다시 누르면 취소
-    if (pendingRemoval && pendingRemoval.uid === hit.uid) { cancelPendingRemoval(); return; }
-    if (pendingRemoval) cancelPendingRemoval({ quiet: true });
+    // 이미 담긴 곡: 즉시 삭제하지 않고 3초 유예 — 그 안에 다시 누르면 그 곡만 취소
+    if (pendingRemovals.has(hit.uid)) { cancelPendingRemoval(hit.uid); return; }
     scheduleRemoval(hit);
   }
 
@@ -4716,12 +4779,13 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
   function removeFromQueue(uidv, opts) {
     const t = state.queue.find((x) => x.uid === uidv);
     if (!t) return;
-    // 삭제 유예 중인 곡을 지금 지우면 예약도 함께 정리한다
-    if (pendingRemoval && pendingRemoval.uid === uidv) {
-      clearTimeout(pendingRemoval.timer);
-      clearInterval(pendingRemoval.ticker);
-      pendingRemoval = null;
-      hideSnackbar();
+    // 삭제 유예 중인 곡을 지금 지우면 예약도 함께 정리한다 (다른 곡의 예약은 그대로)
+    if (pendingRemovals.has(uidv)) {
+      const pend = pendingRemovals.get(uidv);
+      clearTimeout(pend.timer);
+      clearInterval(pend.ticker);
+      pendingRemovals.delete(uidv);
+      renderSnackbar();
     }
     const isCurrent = !!(currentTrack && currentTrack.uid === uidv);
     state.queue = state.queue.filter((x) => x.uid !== uidv);
@@ -4745,9 +4809,10 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
   function playFromRow(track) {
     if (!track) return false;
     if (currentTrack && isSameTrack(currentTrack, track)) { openSheet(); return true; }
-    const local = state.queue.find((q) => q.uid === track.uid);
-    if (local) playTrack(local);
-    else { addToQueue(track, { silent: true }); playTrack(state.queue[state.queue.length - 1]); }
+    // ▶(재생)는 재생만 한다 — 재생리스트에 담지는 않는다.
+    // 이미 담긴 곡이면 재생리스트의 그 항목으로 이어 재생한다.
+    const hit = queueMatch(track);
+    playTrack(hit || track);
     return true;
   }
 
@@ -5752,6 +5817,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     $('#btnClearQueue').onclick = () => {
       if (!state.queue.length) return;
       if (!window.confirm('플레이리스트에서 ' + state.queue.length + '곡을 모두 뺄까요? (내 음원 파일도 목록에서 빠집니다)')) return;
+      clearAllPendingRemovals();
       state.queue.forEach((t) => {
         if (currentTrack && t.uid === currentTrack.uid) return;
         if (t.local && t.local.key) idbDel(t.local.key);
@@ -5930,7 +5996,8 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     get preloadCount() { return preloadPool.length; },
     get preloadInfo() { return preloadPool.map((a) => ({ src: (a && (a.__src || a.src)) || '', preload: (a && a.preload) || '' })); },
     PENDING_DELETE_MS, beginPendingRemoval: scheduleRemoval,
-    get pendingRemoval() { return pendingRemoval; },
+    get pendingRemoval() { return pendingEntries()[0] || null; },
+    get pendingRemovals() { return pendingEntries(); },
     setupManifest, prewarmYouTube, updatePositionState,
     updateMediaSession,
     FAST_AUDIO_WAIT, STREAM_RACE_MS, PIPED_FAST_MS,
