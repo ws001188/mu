@@ -2296,7 +2296,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
   /* =========================================================
      오디오 엘리먼트 · YouTube
      ========================================================= */
-  const audio = new Audio();
+  let audio = new Audio();
   audio.preload = 'auto';
   try { audio.setAttribute('playsinline', ''); audio.setAttribute('webkit-playsinline', ''); } catch (_) {}
   // 다음 곡 프리로드용 보조 엘리먼트 — 소리는 내지 않고 스트림만 미리 버퍼링한다
@@ -2920,14 +2920,24 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     const cancelled = () => !!(opts && opts.isCancelled && opts.isCancelled());
     if (cancelled()) return false;
     const prevEngine = engine;
+    // 선로딩 풀에 이미 받아 둔 같은 주소가 있으면 그 엘리먼트로 갈아끼워 대기 없이 바로 튼다
+    const adopted = adoptPreloadedAudio(stream.url);
     engine = 'html5';
     audioTrialActive = true;
-    try { if (!audio.paused) audio.pause(); } catch (_) {}
-    audio.src = stream.url;
-    audioSrcToken = token;
-    audio.volume = PLAY_VOLUME;
-    const ok = await waitAudioReady((opts && opts.wait) || FAST_AUDIO_WAIT);
-    audioTrialActive = false;
+    let ok = false;
+    if (adopted) {
+      audioSrcToken = token;
+      try { audio.volume = PLAY_VOLUME; } catch (_) {}
+      ok = !audio.error;
+      audioTrialActive = false;
+    } else {
+      try { if (!audio.paused) audio.pause(); } catch (_) {}
+      audio.src = stream.url;
+      audioSrcToken = token;
+      audio.volume = PLAY_VOLUME;
+      ok = await waitAudioReady((opts && opts.wait) || FAST_AUDIO_WAIT);
+      audioTrialActive = false;
+    }
     if (token !== srcToken) return false;
     if (!ok || cancelled()) {
       try { audio.removeAttribute('src'); audio.load(); } catch (_) {}
@@ -3055,7 +3065,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
   const FAST_AUDIO_WAIT = 2500;   // 캐시/즉시 경로: 오디오가 열리기를 기다리는 상한(ms)
   const STREAM_RACE_MS  = 700;    // '오디오 스트림 우선'에서 Piped를 기다리는 최대 시간(ms)
   const PIPED_FAST_MS   = 1200;   // file:// 처럼 YouTube 삽입이 막힌 환경의 스트림 탐색 상한(ms)
-  const STREAM_CACHED_RACE_MS = 450;  // 세션 후보·영구 캐시가 소리를 낼 수 있는 선행 시간(ms) — 넘기면 YouTube 0ms 경로로
+  const STREAM_CACHED_RACE_MS = 350;  // 세션 후보·영구 캐시가 소리를 낼 수 있는 선행 시간(ms) — 넘기면 YouTube 0ms 경로로
 
   function planFastPlay(info) {
     const i = info || {};
@@ -3206,18 +3216,20 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
 
   /* =========================================================
      ⚡ 0ms 즉시 재생 — 영구 캐시에는 실제로 재생에 성공했던 주소만 있다.
-       곧바로 <audio>에 꽂고, 450ms 안에 소리가 나면 채택한다.
+       선로딩 풀에 이미 버퍼링된 같은 주소가 있으면 그 엘리먼트로 갈아끼워 바로 튼다.
+       곧바로 <audio>에 꽂고, 350ms 안에 소리가 나면 채택한다.
        그 안에 소리가 나지 않으면(막힌 주소·느린 응답) 지체 없이
        YouTube 0ms 경로(skipStreams)로 넘긴다.
      ========================================================= */
   function tryInstantPlay(track, vid, token) {
     const hit = cachedStreamUrl(vid);
     if (!hit || !hit.url || (track && track.local)) return false;
+    adoptPreloadedAudio(hit.url);          // 이미 받아 둔 <audio> 가 있으면 교체 (몇십 ms 재생)
     engine = 'html5';
     srcType = 'stream';
     streamInfo = { url: hit.url, inst: hit.inst || '', mime: hit.mime || 'audio/mp4', bitrate: hit.bitrate || 0, local: false };
     audioTrialActive = true;
-    audio.src = hit.url;
+    if (String(audio.src) !== String(hit.url)) audio.src = hit.url;
     audioSrcToken = token;
     audio.volume = PLAY_VOLUME;
     let decided = false;
@@ -3289,6 +3301,31 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
   const PRELOAD_POOL_MAX = 3;
   const preloadPool = [];
 
+  function dropPoolAudio(el) {
+    if (!el) return;
+    try { el.pause(); } catch (_) {}
+    try { el.removeAttribute('src'); el.load(); } catch (_) {}
+  }
+
+  // 선로딩 풀에서 같은 주소로 이미 버퍼링을 마친(preload=auto, readyState≥2) <audio> 를 꺼내
+  // 재생용 엘리먼트로 갈아끼운다 → 이미 받아 둔 곡은 트는 즉시(수십 ms) 소리가 난다.
+  function adoptPreloadedAudio(url) {
+    if (!url) return false;
+    try {
+      const i = preloadPool.findIndex((a) => a && a.__src === url && !a.error && a.readyState >= 2);
+      if (i < 0) return false;
+      const el = preloadPool.splice(i, 1)[0];
+      unbindAudioEvents(audio);
+      try { audio.pause(); } catch (_) {}
+      try { audio.removeAttribute('src'); audio.load(); } catch (_) {}
+      try { el.muted = false; el.volume = PLAY_VOLUME; } catch (_) {}
+      el.__src = '';
+      audio = el;
+      bindAudioEvents(audio);
+      return true;
+    } catch (_) { return false; }
+  }
+
   function preloadQueueAudio(tracks) {
     const seen = [];
     for (const t of (tracks || [])) {
@@ -3296,8 +3333,9 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
       if (seen.some((u) => u && u.uid === t.uid)) continue;
       seen.push(t);
     }
+    // 원하는 곡들의 주소 (검증 캐시 우선, 없으면 세션 후보 1순위 — 이제 프록시 주소가 먼저다)
+    const want = [];
     for (const t of seen) {
-      if (preloadPool.length >= PRELOAD_POOL_MAX) break;
       const vid = t.yt || ((state.ytCache[ytKeyOf(t)] || {}).id || '');
       if (!vid) continue;
       const hit = cachedStreamUrl(vid);
@@ -3305,7 +3343,13 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
       const url = info && info.url;
       if (!url) continue;
       if (audio.src === url || nextAudio.src === url) continue;
+      if (want.indexOf(url) >= 0) continue;
+      want.push(url);
+    }
+    // 이미 풀에 있는 주소는 그대로 두고, 없는 것만 채운다 — 풀이 차면 오래된 것부터 내보낸다
+    for (const url of want) {
       if (preloadPool.some((a) => a && a.__src === url)) continue;
+      if (preloadPool.length >= PRELOAD_POOL_MAX) dropPoolAudio(preloadPool.shift());
       try {
         const a = new Audio();
         a.preload = 'auto';
@@ -3523,11 +3567,11 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
 
   // 'play' 이벤트는 play() 를 부른 즉시 오므로 상태 표시('재생 중')는 실제 소리가 나는 'playing' 에서만 올린다
   // — 막힌 주소에서 play() 가 실패해도 잠깐 '재생 중'으로 보이던 오탐을 없앤다
-  audio.addEventListener('play', () => { if (engine === 'html5') startTicker(); });
-  audio.addEventListener('playing', () => { resetRecover(); if (!playing) { setPlaying(true); startTicker(); } });
-  audio.addEventListener('pause', () => { if (playing && engine === 'html5') setPlaying(false); });
-  audio.addEventListener('ended', () => { if (engine === 'html5') onEnded(); });
-  audio.addEventListener('loadedmetadata', () => { updateProgressUI(); });
+  function onAudioPlay() { if (engine === 'html5') startTicker(); }
+  function onAudioPlaying() { resetRecover(); if (!playing) { setPlaying(true); startTicker(); } }
+  function onAudioPause() { if (playing && engine === 'html5') setPlaying(false); }
+  function onAudioEnded() { if (engine === 'html5') onEnded(); }
+  function onAudioMeta() { updateProgressUI(); }
   // 버퍼링이 길어지거나(stalled/waiting) 브라우저가 잠시 끊었을 때(suspend) 스스로 이어 붙인다
   const onBufferHiccup = (why) => {
     if (userPaused || !currentTrack) return;
@@ -3536,23 +3580,49 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
       if (audio.readyState < 3) recoverPlayback(why);
     }, 3000);
   };
-  audio.addEventListener('stalled', () => onBufferHiccup('stalled'));
-  audio.addEventListener('waiting', () => onBufferHiccup('waiting'));
-  audio.addEventListener('suspend', () => {
+  function onAudioStalled() { onBufferHiccup('stalled'); }
+  function onAudioWaiting() { onBufferHiccup('waiting'); }
+  function onAudioSuspend() {
     if (userPaused || !currentTrack || audio.paused) return;
     setTimeout(() => {
       if (userPaused || !currentTrack || audio.paused) return;
       if (audio.readyState < 2) recoverPlayback('suspend');
     }, 4000);
-  });
-  audio.addEventListener('error', () => {
+  }
+  function onAudioError() {
     if (audioTrialActive) return;            // 후보 소스 탐색 중의 오류는 사다리가 처리한다
     if (!audio.src) return;
     if (audioSrcToken !== srcToken) return;  // 지난 곡·지난 시도의 소스가 늦게 토한 오류
     if (isSounding()) return;                // 실제로 소리가 나고 있으면 문구를 띄우지 않는다
     if (!userPaused && currentTrack) { setTimeout(() => { recoverPlayback('error'); }, 400); }
     notePlaybackFailure('음원을 재생할 수 없어요. 다른 곡을 선택해 주세요.');
-  });
+  }
+  // 선로딩 풀의 <audio> 로 갈아끼울 수 있게 리스너를 한곳에 모아 둔다(adoptPreloadedAudio)
+  function bindAudioEvents(el) {
+    el.addEventListener('play', onAudioPlay);
+    el.addEventListener('playing', onAudioPlaying);
+    el.addEventListener('pause', onAudioPause);
+    el.addEventListener('ended', onAudioEnded);
+    el.addEventListener('loadedmetadata', onAudioMeta);
+    el.addEventListener('stalled', onAudioStalled);
+    el.addEventListener('waiting', onAudioWaiting);
+    el.addEventListener('suspend', onAudioSuspend);
+    el.addEventListener('error', onAudioError);
+  }
+  function unbindAudioEvents(el) {
+    try {
+      el.removeEventListener('play', onAudioPlay);
+      el.removeEventListener('playing', onAudioPlaying);
+      el.removeEventListener('pause', onAudioPause);
+      el.removeEventListener('ended', onAudioEnded);
+      el.removeEventListener('loadedmetadata', onAudioMeta);
+      el.removeEventListener('stalled', onAudioStalled);
+      el.removeEventListener('waiting', onAudioWaiting);
+      el.removeEventListener('suspend', onAudioSuspend);
+      el.removeEventListener('error', onAudioError);
+    } catch (_) {}
+  }
+  bindAudioEvents(audio);
 
   /* =========================================================
      재생 흐름
@@ -6149,13 +6219,14 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     prefetchTrack, warmNextAudio, updateSheetToggle, scheduleRemoval, cancelPendingRemoval,
     parseUrlExpire, persistStreamUrl, cachedStreamUrl, expireStreamUrl,
     noteInstStats, topInstances, knownInstOf, streamCtx, coreFetchJson,
-    tryInstantPlay, kickYouTube, stopParallelYt, preloadQueueAudio,
+    tryInstantPlay, kickYouTube, stopParallelYt, preloadQueueAudio, adoptPreloadedAudio,
     audioSounding, isSounding, notePlaybackFailure, cancelFailureNote, FAIL_MSG_DELAY_MS,
     recoverPlayback, switchToAudioInBackground, watchProgress, resetRecover, STALL_RECOVER_MS,
     get userPaused() { return userPaused; },
     get recoverTries() { return recoverTries; },
     STREAM_URL_CACHE_KEY, INST_STATS_KEY, STREAM_LOOKUP_MS, STREAM_URL_PROXY_TTL_MS, STREAM_CACHED_RACE_MS,
     get preloadCount() { return preloadPool.length; },
+    get preloadPoolRef() { return preloadPool; },
     get preloadInfo() { return preloadPool.map((a) => ({ src: (a && (a.__src || a.src)) || '', preload: (a && a.preload) || '' })); },
     PENDING_DELETE_MS, beginPendingRemoval: scheduleRemoval,
     get pendingRemoval() { return pendingEntries()[0] || null; },
