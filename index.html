@@ -1919,7 +1919,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
   const REC_LIVE_FAIL_TTL_MS = 15 * 60 * 1000;
   const REC_LIVE_TIMEOUT_MS = 2400;
   // 실시간 검색 결과에서 거르는 잡음 (반주·커버·자장가·수면·백색소음·리믹스·라이브 등)
-  const REC_LIVE_JUNK_TITLE = /(instrumental|karaoke|tribute|sped up|slowed|reverb|lullaby|white noise|nature sounds?|piano ver|piano version|8d audio|nightcore|remix|\[mr\]|\(mr\)|\bmr\b|반주|자장가|수면|명상|커버|inst\.|a cappella|acapella|commentary)/i;
+  const REC_LIVE_JUNK_TITLE = /(instrumental|karaoke|tribute|sped up|slowed|reverb|lullaby|white noise|nature sounds?|piano ver|piano version|8d audio|nightcore|remix|\[mr\]|\(mr\)|\bmr\b|반주|자장가|수면|명상|커버|inst\.|a cappella|acapella|commentary|recorded (?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{4})/i;
   const REC_LIVE_JUNK_ARTIST = /(karaoke|tribute|cover band|lullaby|sleep|white noise|nature sounds?|sound effects|sounds effect|music box|piano|lo ?fi|chill|study|relax|meditation|ambient|playlist|collection|various|\bhits\b|\btunes\b|makers?\b|\bdj\b)/i;
 
   const REC_CURATION = [
