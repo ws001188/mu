@@ -11,7 +11,7 @@
 <meta name="application-name" content="픽클 뮤직">
 <meta name="description" content="곡을 검색해 플레이리스트에 담고, 가사를 보며 듣는 음악 감상 웹앱">
 <!-- 새 빌드 감지용 버전 표식: index.html과 APP_BUILD_VERSION이 다르면 새 판이 올라온 것 -->
-<meta name="app-build" content="v2.1">
+<meta name="app-build" content="v2.2">
 <title>픽클 뮤직 · 음악 감상</title>
 <style>
 :root{
@@ -1168,7 +1168,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
      ========================================================= */
   const LS_KEY = 'pickleMusic.v1';
   // 이 빌드의 버전 — 서버 index.html 의 <meta name="app-build"> 와 다르면 새 판이 올라온 것
-  const APP_BUILD_VERSION = 'v2.1';
+  const APP_BUILD_VERSION = 'v2.2';
 
   /* =========================================================
      호스팅 배지 회피 (deed.page)
@@ -1519,7 +1519,9 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
       const ca = audioCodecScore(a), cb = audioCodecScore(b);
       if (cb !== ca) return cb - ca;                        // 2) 기기 호환 코덱
       const la = (a && a.local) ? 1 : 0, lb = (b && b.local) ? 1 : 0;
-      if (la !== lb) return la - lb;                        // 3) 직접 주소 먼저
+      // 3) 인스턴스가 대신 흘려주는 주소(local) 먼저 — 2027-01-01 실측: Invidious 가 준
+      //    googlevideo 직접 주소는 인스턴스 서버 IP 에 묶여 브라우저에서 403, 프록시 경로만 재생됨
+      if (la !== lb) return lb - la;
       return (Number(a && a.itag) || 0) - (Number(b && b.itag) || 0);
     }
 
@@ -1583,11 +1585,12 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
         for (const inst of ctx.invidious) tasks.push(fetchInvidiousSearch(inst, query, ctx.perTimeout));
         if (ctx.ytApiKey) tasks.push(fetchYtApiSearch(ctx.ytApiKey, query, ctx.perTimeout));
         if (!tasks.length) { resolve(null); return; }
-        let pending = tasks.length, done = false, best = null;
+        let pending = tasks.length, done = false, best = null, graceTimer = null;
         const finish = (v) => {
           if (done) return;
           done = true;
           cancelTimer(timer);
+          if (graceTimer) cancelTimer(graceTimer);
           resolve(v);
         };
         const timer = later(() => finish(best), ctx.budget || 10000);
@@ -1601,7 +1604,10 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
                 best = { videoId: c.videoId, score: sc.score, inst: c.inst, title: c.title, author: c.author };
               }
             }
-            if (best && best.score >= 84) finish(best);
+            if (best && best.score >= 84) { finish(best); return; }
+            // 확실한 후보는 아니어도 쓸 만한 후보가 있으면 짧은 유예(기본 700ms)만 더 기다리고 채택한다
+            // — 죽은·느린 인스턴스 타임아웃까지 붙들려 있지 않게
+            if (best && !graceTimer) graceTimer = later(() => finish(best), ctx.graceMs != null ? ctx.graceMs : 700);
           }, () => {}).then(() => {
             pending -= 1;
             if (pending <= 0) finish(best);
@@ -1656,6 +1662,8 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
           p.then((arr) => {
             if (done || !arr) return;
             for (const s of arr) all.push(s);
+            // 살아 있는 인스턴스 하나가 스트림을 주면 나머지(죽은·느린 곳)를 기다리지 않고 끝낸다
+            if (ctx.early && all.length) finish();
           }, () => {}).then(() => {
             pending -= 1;
             if (pending <= 0) finish();
@@ -1722,7 +1730,10 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
   }
   /* @fullsong-core-end */
 
-  // 공개 인스턴스 기본 목록 (2026-12-15 확인: 앞쪽 두 개는 검색 응답 확인됨)
+  // 공개 인스턴스 기본 목록 — 2027-01-01 실측(한국 회선 브라우저)에서 응답한 순서로 앞에 둔다.
+  //  · Piped: 검색은 private.coffee · ducks.party 가 응답, /streams 는 전 인스턴스 500(YouTube 봇 차단)
+  //  · Invidious: 검색·영상 정보 모두 yt.chocolatemoo53.com 만 응답(나머지는 403/타임아웃)
+  // 실제 속도·실패는 inststats 기록으로 계속 재정렬된다(topInstances).
   const DEFAULT_PIPED = [
     'https://api.piped.private.coffee',
     'https://pipedapi.ducks.party',
@@ -1733,12 +1744,12 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     'https://pipedapi.drgns.space'
   ];
   const DEFAULT_INVIDIOUS = [
+    'https://yt.chocolatemoo53.com',
     'https://invidious.f5.si',
     'https://yewtu.be',
     'https://invidious.nerdvpn.de',
     'https://inv.nadeko.net',
-    'https://invidious.tiekoetter.com',
-    'https://yt.chocolatemoo53.com'
+    'https://invidious.tiekoetter.com'
   ];
 
   let fullSongCore = null;
@@ -1983,13 +1994,18 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
   }
 
   /* =========================================================
-     ⚡ 영구 오디오 URL 캐시(localStorage) — 한 번 조회한 스트림 주소는
+     ⚡ 영구 오디오 URL 캐시(localStorage) — 실제로 재생에 성공했던 주소만
        만료(expire) 전까지 재사용해 네트워크 조회 없이 0ms에 재생한다.
+       · v1 시절: 조회만 한(검증 안 한) 직접 주소가 섞여 브라우저에서 막힌 주소를
+         붙들고 몇 초를 버렸다 → 2027-01-01 v2.2 부터 v2 키로 새로 시작하고
+         tryAudioStream 이 실제 재생에 성공한 주소만 저장한다.
      ========================================================= */
-  const STREAM_URL_CACHE_KEY  = 'pickleMusic.streamurl.v1';
+  const STREAM_URL_CACHE_KEY  = 'pickleMusic.streamurl.v2';
+  const STREAM_URL_CACHE_OLD  = 'pickleMusic.streamurl.v1';
   const STREAM_URL_MAX        = 300;               // 저장 상한 (곡 수)
   const STREAM_URL_MARGIN_MS  = 90 * 1000;         // 만료 90초 전부터는 임박으로 보고 갱신
   const STREAM_URL_FALLBACK_MS = 10 * 60 * 1000;   // expire 파라미터가 없는 주소의 보존 기간
+  const STREAM_URL_PROXY_TTL_MS = 60 * 60 * 1000;  // 인스턴스 프록시(local) 주소 — 서명 만료가 없어 더 오래 보존
 
   // YouTube 스트림 URL의 expire=(unix 초) 파라미터 → ms 시각
   function parseUrlExpire(url) {
@@ -2014,7 +2030,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
   function persistStreamUrl(videoId, stream) {
     if (!videoId || !stream || !stream.url) return false;
     const cache = loadStreamUrlCache();
-    const exp = parseUrlExpire(stream.url) || (Date.now() + STREAM_URL_FALLBACK_MS);
+    const exp = parseUrlExpire(stream.url) || (Date.now() + (stream.local ? STREAM_URL_PROXY_TTL_MS : STREAM_URL_FALLBACK_MS));
     cache[videoId] = {
       url: stream.url, mime: stream.mime || 'audio/mp4',
       bitrate: stream.bitrate || 0, inst: stream.inst || '',
@@ -2098,9 +2114,12 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     const score = (inst) => {
       const st = stats[inst];
       if (!st) return 1000;
-      const n = (st.ok || 0) + (st.fail || 0);
-      const rate = n ? (st.ok || 0) / n : 0.5;
-      return (st.ms || 800) / Math.max(0.2, rate);
+      const ok = st.ok || 0, fail = st.fail || 0;
+      const n = ok + fail;
+      const rate = n ? ok / n : 0;
+      // 실패가 많을수록 크게 불리해진다 — 한 번 성공하고 계속 실패하는 곳(죽은 서버)이
+      // 신규(기록 없음=1000)보다 앞에 오지 않도록
+      return ((st.ms || 800) * (1 + fail)) / Math.max(0.05, rate);
     };
     return (list || []).slice().sort((a, b) => score(a) - score(b)).slice(0, Math.max(1, count || 3));
   }
@@ -2139,13 +2158,17 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
   }
 
   function resolveCtx() {
+    // 2027-01-01 실측: 죽은 인스턴스 13곳에 모두 띄우면 7~14초를 잡아먹었다.
+    // 기록 좋은 상위 3곳씩만, 짧은 예산으로 — 확실한 후보(≥84점)는 즉시 채택, 애매하면 700ms 유예.
     return {
-      piped: serverList('piped'),
-      invidious: serverList('invidious'),
+      piped: topInstances(serverList('piped'), 3),
+      invidious: topInstances(serverList('invidious'), 3),
       ytApiKey: String(state.settings.ytApiKey || '').trim(),
-      perTimeout: 7000,
-      budget: 11000,
-      streamBudget: 9000
+      perTimeout: 3500,
+      budget: 4000,
+      totalBudget: 6000,
+      graceMs: 700,
+      streamBudget: 5000
     };
   }
 
@@ -2759,6 +2782,8 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
   }
 
   // 영상 ID 확보: 붙여 둔 값 → 캐시 → 자동 검색(인스턴스 레이싱, 선택적으로 YouTube API)
+  // 같은 곡을 백그라운드 프리페치와 재생 클릭이 동시에 찾더라도 요청은 한 번만 보낸다.
+  const resolvingVideoId = {};    // ytKey → 진행 중인 검색 Promise
   async function resolveVideoId(track) {
     if (!track) return '';
     if (track.yt) return track.yt;
@@ -2770,15 +2795,21 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
       renderQueue();
       return hit.id;
     }
-    let found = null;
-    try { found = await core().findVideoId(track, resolveCtx()); } catch (e) { console.warn('음원 검색 실패', e); }
-    if (found && found.videoId) {
-      applyVideoId(track, found.videoId, 'auto');
-      renderQueue();
-      if (currentTrack === track) { renderPlayer(); renderLyrics(); }
-      return found.videoId;
-    }
-    return '';
+    const rk = key || ('uid:' + (track.uid || ''));
+    if (resolvingVideoId[rk]) return resolvingVideoId[rk];
+    const job = (async () => {
+      let found = null;
+      try { found = await core().findVideoId(track, resolveCtx()); } catch (e) { console.warn('음원 검색 실패', e); }
+      if (found && found.videoId) {
+        applyVideoId(track, found.videoId, 'auto');
+        renderQueue();
+        if (currentTrack === track) { renderPlayer(); renderLyrics(); }
+        return found.videoId;
+      }
+      return '';
+    })();
+    resolvingVideoId[rk] = job;
+    try { return await job; } finally { delete resolvingVideoId[rk]; }
   }
 
   // 이미 검증된(재생해 본) 오디오 스트림 캐시. 5분 안의 것만 믿는다.
@@ -2805,7 +2836,9 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     });
   }
 
-  const STREAM_LOOKUP_MS = 900;   // 인스턴스별 하드 타임아웃 — 죽은 서버에서 질질 길지 않게
+  // 인스턴스별 하드 타임아웃 — 살아 있는 Invidious 한 곳이 응답하는 데 실측 2.6초가 걸려서
+  // 900ms로는 매번 잘려 폴백(전체 목록 3초)으로 밀렸다. 4초까지 기다리되, 죽은 곳은 빠짐없이 끊긴다.
+  const STREAM_LOOKUP_MS = 4000;
 
   // 스트림 조회용 ctx: 기록된 속도순으로 가장 빠른 인스턴스 3개만 병렬 레이스한다
   function streamCtx(opts) {
@@ -2816,8 +2849,9 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     if (o.ranked) {
       ctx.piped = topInstances(serverList('piped'), 3);
       ctx.invidious = topInstances(serverList('invidious'), 3);
-      ctx.perTimeout = Math.min(ctx.perTimeout, STREAM_LOOKUP_MS);
+      ctx.perTimeout = o.perTimeout ? Math.min(o.perTimeout, STREAM_LOOKUP_MS) : STREAM_LOOKUP_MS;
       ctx.ranked = true;
+      ctx.early = true;        // 한 곳이라도 스트림 목록을 주면 나머지(죽은 곳)를 기다리지 않는다
     }
     return ctx;
   }
@@ -2826,23 +2860,23 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     if (!videoId) return [];
     const hit = cachedStreams(videoId);
     if (hit) return hit;
-    const force = !!(opts && opts.force);
+    const o = opts || {};
+    const force = !!o.force;
     if (!state.settings.preferAudio && !force) return [];
-    const ctx = streamCtx(opts);
+    // 강제 탐색(file:// 짧은 탐색)은 전체 목록, 그 외는 기록 기반 상위 3곳 레이스를 먼저
+    const ctx = streamCtx(force && !o.ranked ? o : Object.assign({ ranked: true }, o));
     let streams = [];
     try { streams = await core().collectStreams(videoId, ctx); } catch (_) { streams = []; }
     // 가장 빠른 3개가 모두 죽었으면 전체 목록으로 한 번 더 (느리게라도)
     if ((!streams || !streams.length) && ctx.ranked) {
-      const full = streamCtx({ streamBudget: opts && opts.streamBudget, perTimeout: 3000 });
+      const full = streamCtx({ streamBudget: o.streamBudget, perTimeout: 3000 });
       try { streams = await core().collectStreams(videoId, full); } catch (_) { streams = []; }
     }
     if (streams && streams.length) {
       streamCache[videoId] = { at: Date.now(), streams: streams };
-      const best = streams[0];
-      if (best && best.url) {
-        persistStreamUrl(videoId, best);   // 영구 캐시에도 저장 — 다음엔 0ms 재생
-        preloadQueueAudio(state.queue.slice(0, 2));   // 도착한 만큼 선로딩 풀도 채운다
-      }
+      // 검증 전 주소는 영구 캐시에 쓰지 않는다 — 실제로 재생에 성공한 주소만 tryAudioStream 이 저장한다
+      // (v2.1은 여기서 조회 결과 1순위를 저장해, 막힌 직접 주소가 검증된 주소를 덮어썼다)
+      preloadQueueAudio(state.queue.slice(0, 2));   // 도착한 만큼 선로딩 풀도 채운다
     }
     return streams || [];
   }
@@ -2870,19 +2904,34 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     });
   }
 
+  // 스트림 시도가 실패했을 때 — 시도 전에 YouTube가 이기고 있었거나(prevEngine==='yt')
+  // 그사이 YouTube가 소리를 내고 있으면 대표 엔진을 YouTube로 되돌린다
+  function restoreYtIfPlaying(prevEngine) {
+    if (prevEngine === 'yt' || ytPlaying) {
+      engine = 'yt';
+      if (!srcType) srcType = 'yt';
+      return true;
+    }
+    return false;
+  }
+
   async function tryAudioStream(stream, track, token, opts) {
     if (token !== srcToken || !stream || !stream.url) return false;
+    const cancelled = () => !!(opts && opts.isCancelled && opts.isCancelled());
+    if (cancelled()) return false;
+    const prevEngine = engine;
     engine = 'html5';
     audioTrialActive = true;
-    try { audio.pause(); } catch (_) {}
+    try { if (!audio.paused) audio.pause(); } catch (_) {}
     audio.src = stream.url;
     audioSrcToken = token;
     audio.volume = PLAY_VOLUME;
     const ok = await waitAudioReady((opts && opts.wait) || FAST_AUDIO_WAIT);
     audioTrialActive = false;
     if (token !== srcToken) return false;
-    if (!ok) {
+    if (!ok || cancelled()) {
       try { audio.removeAttribute('src'); audio.load(); } catch (_) {}
+      restoreYtIfPlaying(prevEngine);
       return false;
     }
     srcType = 'stream';
@@ -2895,8 +2944,14 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
       ytPlaying = false;
       if (ytPlayer && ytReady) { try { ytPlayer.pauseVideo(); } catch (_) {} }
     }
-    try { await audio.play(); } catch (_) { /* 자동재생 차단 — 사용자가 ▶를 누르면 재생됩니다 */ }
+    let played = false;
+    try { await audio.play(); played = true; } catch (_) { /* 자동재생 차단·막힌 주소 */ }
     if (token !== srcToken) return false;
+    if (!played || cancelled() || audio.error) {
+      try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch (_) {}
+      restoreYtIfPlaying(prevEngine);
+      return false;
+    }
     setPlaying(!audio.paused);
     startTicker();
     updateProgressUI();
@@ -3000,6 +3055,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
   const FAST_AUDIO_WAIT = 2500;   // 캐시/즉시 경로: 오디오가 열리기를 기다리는 상한(ms)
   const STREAM_RACE_MS  = 700;    // '오디오 스트림 우선'에서 Piped를 기다리는 최대 시간(ms)
   const PIPED_FAST_MS   = 1200;   // file:// 처럼 YouTube 삽입이 막힌 환경의 스트림 탐색 상한(ms)
+  const STREAM_CACHED_RACE_MS = 450;  // 세션 후보·영구 캐시가 소리를 낼 수 있는 선행 시간(ms) — 넘기면 YouTube 0ms 경로로
 
   function planFastPlay(info) {
     const i = info || {};
@@ -3032,14 +3088,34 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     return '';
   }
 
-  async function tryStreamList(list, track, token, max, waitMs) {
+  async function tryStreamList(list, track, token, max, waitMs, opts) {
     const arr = (list || []).slice(0, max || 2);
     for (const st of arr) {
-      const ok = await tryAudioStream(st, track, token, { wait: waitMs || FAST_AUDIO_WAIT });
+      if (opts && opts.isCancelled && opts.isCancelled()) return false;
+      const o = Object.assign({ wait: waitMs || FAST_AUDIO_WAIT }, opts || {});
+      const ok = await tryAudioStream(st, track, token, o);
       if (token !== srcToken) return false;
       if (ok) return true;
     }
     return false;
+  }
+
+  /* 백그라운드 프리페치 동시성 제한 — 한 인스턴스에 요청이 몰려 429를 맞지 않게 한 번에 2개까지 */
+  let bgBusy = 0;
+  const bgWait = [];
+  function bgRun(job) {
+    return new Promise((resolve) => {
+      const start = () => {
+        bgBusy += 1;
+        Promise.resolve().then(job).catch(() => null).then((v) => {
+          bgBusy -= 1;
+          const next = bgWait.shift();
+          if (next) next();
+          resolve(v);
+        });
+      };
+      if (bgBusy < 2) start(); else bgWait.push(start);
+    });
   }
 
   /* ---------- 다음 곡 백그라운드 프리페치 ---------- */
@@ -3070,7 +3146,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
       if (cachedStreams(vid) || prefetching[vid]) { warmNextAudio(t); return; }
       prefetching[vid] = true;
       setTimeout(() => {
-        Promise.resolve(fetchStreamsFor(vid, { streamBudget: 6000 }))
+        bgRun(() => fetchStreamsFor(vid, { streamBudget: 6000 }))
           .catch(() => [])
           .then(() => { delete prefetching[vid]; warmNextAudio(t); });
       }, 400 + n * 900);
@@ -3086,7 +3162,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
       if (prefetching[vid]) return;
       prefetching[vid] = true;
       setTimeout(() => {
-        Promise.resolve(fetchStreamsFor(vid, { streamBudget: 7000 }))
+        bgRun(() => fetchStreamsFor(vid, { streamBudget: 7000 }))
           .catch(() => [])
           .then(() => { delete prefetching[vid]; warmNextAudio(track); });
       }, Math.max(120, delay || 250));
@@ -3096,14 +3172,16 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     const jobKey = 'v:' + track.uid;
     if (prefetching[jobKey]) return;
     prefetching[jobKey] = true;
-    setTimeout(async () => {
-      try {
-        const found = await resolveVideoId(track);
-        if (found) {
-          await fetchStreamsFor(found, { streamBudget: 7000 });
-          warmNextAudio(track);
-        }
-      } catch (_) {} finally { delete prefetching[jobKey]; }
+    setTimeout(() => {
+      bgRun(async () => {
+        try {
+          const found = await resolveVideoId(track);
+          if (found) {
+            await fetchStreamsFor(found, { streamBudget: 7000 });
+            warmNextAudio(track);
+          }
+        } catch (_) {} finally { delete prefetching[jobKey]; }
+      });
     }, Math.max(200, delay || 400));
   }
 
@@ -3127,8 +3205,10 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
   }
 
   /* =========================================================
-     ⚡ 0ms 즉시 재생 — 영구 캐시에 유효한 audioUrl이 저장된 곡은
-       네트워크 조회 없이 곧바로 <audio>를 튼다
+     ⚡ 0ms 즉시 재생 — 영구 캐시에는 실제로 재생에 성공했던 주소만 있다.
+       곧바로 <audio>에 꽂고, 450ms 안에 소리가 나면 채택한다.
+       그 안에 소리가 나지 않으면(막힌 주소·느린 응답) 지체 없이
+       YouTube 0ms 경로(skipStreams)로 넘긴다.
      ========================================================= */
   function tryInstantPlay(track, vid, token) {
     const hit = cachedStreamUrl(vid);
@@ -3140,26 +3220,49 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     audio.src = hit.url;
     audioSrcToken = token;
     audio.volume = PLAY_VOLUME;
-    const onErr = () => {
+    let decided = false;
+    const cleanup = () => {
+      clearTimeout(timer);
+      audio.removeEventListener('playing', onPlaying);
+      audio.removeEventListener('error', onErr);
+    };
+    // 가짜 Audio(테스트)는 readyState 가 없으므로 null/undefined 는 준비된 것으로 본다
+    const soundingOk = () => !audio.error && !audio.paused && (audio.readyState == null || audio.readyState >= 2);
+    const won = () => {
+      if (decided) return;
+      decided = true; cleanup();
       audioTrialActive = false;
       if (token !== srcToken) return;
-      expireStreamUrl(vid);                  // 삭은 주소는 버린다
-      startFastPlay(track, vid, token);      // 레이스·YouTube 경로로 다시 시도
+      setPlaying(!audio.paused);
+      startTicker();
+      updateProgressUI();
+      renderLyricsMode();
+      setSourceBadge('playing');
+      showSrcNote(null);
+      prefetchUpcoming(track);
     };
+    const lost = () => {
+      if (decided) return;
+      decided = true; cleanup();
+      audioTrialActive = false;
+      if (token !== srcToken) return;
+      expireStreamUrl(vid);                 // 막힌 주소는 버린다
+      delete streamCache[vid];              // 이 후보 목록은 믿지 않는다 — 바로 YouTube 로
+      try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch (_) {}
+      engine = null; srcType = null; audioSrcToken = -1;
+      startFastPlay(track, vid, token, { skipInstant: true, skipStreams: true });
+    };
+    const onPlaying = () => { if (soundingOk()) won(); };
+    const onErr = () => lost();
+    audio.addEventListener('playing', onPlaying);
     audio.addEventListener('error', onErr);
+    const timer = setTimeout(() => {
+      if (token !== srcToken) { decided = true; cleanup(); return; }
+      if (soundingOk()) won(); else lost();
+    }, STREAM_CACHED_RACE_MS);
     try {
-      audio.play().then(() => {
-        audioTrialActive = false;
-        audio.removeEventListener('error', onErr);
-        if (token !== srcToken) return;
-        setPlaying(!audio.paused);
-        startTicker();
-        updateProgressUI();
-        renderLyricsMode();
-        setSourceBadge('playing');
-        showSrcNote(null);
-      }, () => { audioTrialActive = false; });
-    } catch (_) { audioTrialActive = false; }
+      audio.play().then(() => { if (soundingOk()) won(); }, () => { /* error 이벤트·타이머가 처리 */ });
+    } catch (_) { if (token === srcToken) lost(); }
     return true;
   }
 
@@ -3230,26 +3333,32 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
   }
 
   // 앱을 열자마자 재생리스트 앞쪽 곡들의 스트림을 조용히 받아 둔다 → 첫 ▶가 곧바로 소리를 낸다
+  // (2027-01-01: 3→8곡 · 지금 곡 다음부터 돌면서 · 동시 요청은 bgRun 으로 2개까지)
   function prefetchIdle() {
     if (!state.settings.autoFull || !state.settings.preferAudio) return;
     const q = state.queue;
     if (!q.length) return;
     const base = state.index >= 0 ? state.index : 0;
-    const list = [q[base], q[base + 1], q[base + 2], q[0], q[1]]
-      .filter(Boolean)
-      .filter((t, i, arr) => arr.findIndex((x) => x && t && x.uid === t.uid) === i)
-      .slice(0, 5);
+    const list = [];
+    for (let step = 0; step < q.length && list.length < 8; step++) {
+      const t = q[(base + step) % q.length];
+      if (!t || t.local) continue;
+      if (list.some((x) => x.uid === t.uid)) continue;
+      list.push(t);
+    }
+    if (!list.length) return;
     list.forEach((t, n) => prefetchTrack(t, 300 + n * 700));
     preloadQueueAudio(list);
   }
 
-  /* 영상 ID를 아는 곡의 빠른 재생 — 0ms 영구 캐시 → 메모리 캐시 → 병렬 레이스 */
-  async function startFastPlay(track, vid, token) {
-    // (0) 영구 캐시: 유효한 audioUrl이 저장된 곡은 네트워크 조회 없이 0ms 즉시 재생
-    if (cachedStreamUrl(vid) && tryInstantPlay(track, vid, token)) { prefetchUpcoming(track); return; }
+  /* 영상 ID를 아는 곡의 빠른 재생 — 0ms 영구 캐시(450ms 선행) → 세션 후보(450ms 선행) → YouTube 0ms → 미리듣기 */
+  async function startFastPlay(track, vid, token, opts) {
+    const o = opts || {};
+    // (0) 영구 캐시: 실제로 재생에 성공했던 주소만 있다. 소리가 나는지 확인될 때까지는 tryInstantPlay 가 이어서 처리
+    if (!o.skipInstant && cachedStreamUrl(vid) && tryInstantPlay(track, vid, token)) return;
 
     const embeddable = isRemoteHttp;
-    const cached = cachedStreams(vid);
+    const cached = o.skipStreams ? null : cachedStreams(vid);
     const plan = planFastPlay({
       hasVideoId: !!vid,
       hasCachedStream: !!cached,
@@ -3257,10 +3366,43 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
       preferAudio: !!state.settings.preferAudio
     });
 
-    // (1) 이 세션에서 검증된 오디오 스트림이 있으면 즉시 (0.3초 목표)
+    // (1) 이 세션에서 받아 둔 오디오 후보 — 450ms 선행 후, 안 되면 YouTube 0ms 로 넘긴다
     if (plan.mode === 'cached-stream') {
-      if (await tryStreamList(cached, track, token, 2, plan.audioWaitMs)) { prefetchUpcoming(track); return; }
+      let streamCancelled = false;
+      const streamJob = tryStreamList(cached, track, token, 2, plan.audioWaitMs, { isCancelled: () => streamCancelled });
+      const wonStream = await withTimeout(streamJob, STREAM_CACHED_RACE_MS, false);
       if (token !== srcToken) return;
+      if (wonStream === true) { prefetchUpcoming(track); return; }
+      streamCancelled = true;                    // 남은 스트림 시도는 조용히 접는다
+      try { if (!audio.paused) audio.pause(); } catch (_) {}
+      audioTrialActive = false;
+      if (embeddable) {
+        const ok = await kickYouTube(track, vid, token);   // 0ms 즉시 YouTube
+        if (token !== srcToken) return;
+        if (ok) { prefetchUpcoming(track); return; }
+      }
+      // YouTube 불가·실패 → 신선한 스트림 목록으로 한 번 더, 그래도 안 되면 미리듣기
+      const fresh = await withTimeout(fetchStreamsFor(vid, { streamBudget: 4000, ranked: true }), 4000, []);
+      if (token !== srcToken) return;
+      if (await tryStreamList(fresh, track, token, 3, plan.audioWaitMs)) { prefetchUpcoming(track); return; }
+      if (token !== srcToken) return;
+      await startPreview(track, ['stream-failed'], token);
+      return;
+    }
+
+    // (1-b) 즉시 재생·세션 후보가 막힌 직후: 스트림 재시도 없이 YouTube 0ms → 실패 시에만 스트림·미리듣기
+    if (o.skipStreams) {
+      if (embeddable) {
+        const ok = await kickYouTube(track, vid, token);
+        if (token !== srcToken) return;
+        if (ok) { prefetchUpcoming(track); return; }
+      }
+      const streams = await withTimeout(fetchStreamsFor(vid, { streamBudget: 4000, ranked: true }), 3500, []);
+      if (token !== srcToken) return;
+      if (await tryStreamList(streams, track, token, 3, plan.audioWaitMs)) { prefetchUpcoming(track); return; }
+      if (token !== srcToken) return;
+      await startPreview(track, embeddable ? ['embed-blocked'] : ['no-stream', 'embed-blocked'], token);
+      return;
     }
 
     // (2) YouTube 삽입이 막히는 환경(file:, content://): 1.2초만 기다리고 미리듣기로
@@ -3296,6 +3438,11 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
 
     // (4.5) 병렬 레이스에서 오디오 스트림이 이미 소리를 내고 있으면 그대로 둔다
     if (engine === 'html5' && !audio.paused) { prefetchUpcoming(track); return; }
+    // 스트림 후보를 시도하는 사이 YouTube가 소리를 냈으면(스트림 실패로 엔진만 되돌아온 경우) YouTube 로 확정
+    if (ytPlaying) {
+      engine = 'yt'; if (!srcType) srcType = 'yt';
+      setPlaying(true); startTicker(); prefetchUpcoming(track); return;
+    }
 
     // (5) YouTube가 막혔을 때: 준비해 둔 스트림 → 30초 미리듣기
     const streams = await withTimeout(streamJob, 3000, []);
@@ -3340,7 +3487,18 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     const vid = knownVideoId(track);
     if (vid) { await startFastPlay(track, vid, token); return; }
 
-    // 영상 ID를 모르는 곡만 예전 사다리(영상 검색 → 스트림 → YouTube → 미리듣기)
+    // 영상 ID를 모르는 곡(iTunes 검색 결과 등): 짧은 예산으로 먼저 찾고, 찾는 즉시 YouTube 0ms 경로로
+    // (v2.1은 스트림 탐색까지 끝낸 뒤에야 YouTube 를 켜서 10초 넘게 걸렸다)
+    const found = await resolveVideoId(track);
+    if (token !== srcToken) return;
+    if (found) { await startFastPlay(track, found, token); return; }
+    if (isRemoteHttp) {
+      // 영상 ID를 못 찾으면 YouTube 를 켤 수 없다 → 30초 미리듣기
+      await startPreview(track, ['no-video'], token);
+      return;
+    }
+
+    // 영상 ID를 못 찾은 file:// 환경만 예전 사다리(스트림 → 미리듣기)
     const out = await core().playFullSong({
       track: track,
       enabled: true,
@@ -3363,7 +3521,9 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
   }
 
 
-  audio.addEventListener('play', () => { if (engine === 'html5' && !playing) setPlaying(true); startTicker(); });
+  // 'play' 이벤트는 play() 를 부른 즉시 오므로 상태 표시('재생 중')는 실제 소리가 나는 'playing' 에서만 올린다
+  // — 막힌 주소에서 play() 가 실패해도 잠깐 '재생 중'으로 보이던 오탐을 없앤다
+  audio.addEventListener('play', () => { if (engine === 'html5') startTicker(); });
   audio.addEventListener('playing', () => { resetRecover(); if (!playing) { setPlaying(true); startTicker(); } });
   audio.addEventListener('pause', () => { if (playing && engine === 'html5') setPlaying(false); });
   audio.addEventListener('ended', () => { if (engine === 'html5') onEnded(); });
@@ -5926,6 +6086,8 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
   function init() {
     setupManifest();
     loadYtCache();
+    // v2.1 까지의 영구 스트림 캐시(v1)는 조회만 하고 검증하지 않은 막힌 주소가 섞여 있어 통째로 버린다
+    try { localStorage.removeItem(STREAM_URL_CACHE_OLD); } catch (_) {}
     const hadSaved = loadState();
     bind();
     applyToggles();
@@ -5992,7 +6154,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     recoverPlayback, switchToAudioInBackground, watchProgress, resetRecover, STALL_RECOVER_MS,
     get userPaused() { return userPaused; },
     get recoverTries() { return recoverTries; },
-    STREAM_URL_CACHE_KEY, INST_STATS_KEY, STREAM_LOOKUP_MS,
+    STREAM_URL_CACHE_KEY, INST_STATS_KEY, STREAM_LOOKUP_MS, STREAM_URL_PROXY_TTL_MS, STREAM_CACHED_RACE_MS,
     get preloadCount() { return preloadPool.length; },
     get preloadInfo() { return preloadPool.map((a) => ({ src: (a && (a.__src || a.src)) || '', preload: (a && a.preload) || '' })); },
     PENDING_DELETE_MS, beginPendingRemoval: scheduleRemoval,
