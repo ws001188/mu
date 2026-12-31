@@ -2300,7 +2300,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
   audio.preload = 'auto';
   try { audio.setAttribute('playsinline', ''); audio.setAttribute('webkit-playsinline', ''); } catch (_) {}
   // 다음 곡 프리로드용 보조 엘리먼트 — 소리는 내지 않고 스트림만 미리 버퍼링한다
-  const nextAudio = new Audio();
+  let nextAudio = new Audio();
   try { nextAudio.preload = 'auto'; nextAudio.muted = true; } catch (_) {}
 
   let ytPlayer = null, ytReady = false, ytApiPromise = null, ytWaitResolve = null, ytErrorAt = 0;
@@ -3312,9 +3312,21 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
   function adoptPreloadedAudio(url) {
     if (!url) return false;
     try {
+      let el = null;
       const i = preloadPool.findIndex((a) => a && a.__src === url && !a.error && a.readyState >= 2);
-      if (i < 0) return false;
-      const el = preloadPool.splice(i, 1)[0];
+      if (i >= 0) {
+        el = preloadPool.splice(i, 1)[0];
+      } else if (nextAudio && String(nextAudio.src) === String(url) && !nextAudio.error && nextAudio.readyState >= 2) {
+        // '다음 곡'으로 따로 받아 둔 nextAudio 도 그대로 재생용으로 쓴다
+        el = nextAudio;
+        try {
+          const fresh = new Audio();
+          fresh.preload = 'auto';
+          fresh.muted = true;
+          nextAudio = fresh;
+        } catch (_) {}
+      }
+      if (!el) return false;
       unbindAudioEvents(audio);
       try { audio.pause(); } catch (_) {}
       try { audio.removeAttribute('src'); audio.load(); } catch (_) {}
