@@ -11,7 +11,7 @@
 <meta name="application-name" content="픽클 뮤직">
 <meta name="description" content="곡을 검색해 플레이리스트에 담고, 가사를 보며 듣는 음악 감상 웹앱">
 <!-- 새 빌드 감지용 버전 표식: index.html과 APP_BUILD_VERSION이 다르면 새 판이 올라온 것 -->
-<meta name="app-build" content="v2.2">
+<meta name="app-build" content="v2.3">
 <title>픽클 뮤직 · 음악 감상</title>
 <style>
 :root{
@@ -194,6 +194,8 @@ body[data-view="library"] #viewLibrary{display:flex}
 .rec-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:8px 2px 0}
 .rec-head h2{margin:0;font-size:17px;font-weight:800;letter-spacing:-.03em;display:flex;align-items:center;gap:7px;color:var(--text)}
 .rec-head .sub{font-size:11px;color:var(--faint);font-weight:650;white-space:nowrap}
+.rec-head h2{margin-right:auto}
+.rec-head .rec-refresh{height:24px;min-width:30px;padding:0 8px;font-size:13px;line-height:1;border-radius:999px;font-weight:800;flex-shrink:0}
 .rec-section{display:flex;flex-direction:column;gap:1px}
 .rec-desc{font-size:11.5px;color:var(--faint);margin:0 2px 3px;line-height:1.5}
 .row .acts .icon-btn.toggle{
@@ -529,6 +531,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 .chart-stamp{display:flex;align-items:center;gap:6px;flex-shrink:0}
 .chart-date{font-size:11px;font-weight:700;color:var(--faint);letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .chart-stamp .btn.chart-refresh{height:24px;padding:0 9px;font-size:11px;border-radius:999px;font-weight:700}
+.chart-stamp .btn.chart-refresh:disabled{opacity:.55}
 .chart-date-foot{font-variant-numeric:tabular-nums}
 @media (min-width:600px){
   .chart-acts .btn{flex:0 0 auto}
@@ -708,6 +711,34 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 .list-status b{color:var(--text);font-weight:800}
 .list-status .miss{color:#8a6d1f}
 .modal-close{position:sticky;top:-16px;margin-left:auto;background:#fff;border-radius:999px}
+
+/* ---------- 캡처로 가져오기 (사진 → 곡 목록) ---------- */
+.cap-progress{display:flex;flex-direction:column;gap:6px}
+.cap-progress .cap-bar{height:6px;border-radius:999px;background:var(--bg-2);overflow:hidden}
+.cap-progress .cap-bar i{display:block;height:100%;width:0;border-radius:999px;background:var(--grad);transition:width .2s}
+.cap-progress .cap-text{font-size:12px;color:var(--muted);line-height:1.5}
+.cap-rows{display:flex;flex-direction:column;gap:8px;max-height:46dvh;overflow-y:auto;padding-right:2px}
+.cap-row{display:flex;align-items:flex-start;gap:9px;padding:8px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.cap-row.off{opacity:.55;background:var(--bg-2)}
+.cap-row .cap-check{flex-shrink:0;width:24px;height:24px;display:flex;align-items:center;justify-content:center;margin-top:14px}
+.cap-row .cap-check input{width:18px;height:18px;accent-color:var(--accent)}
+.cap-row .cap-art{width:44px;height:44px;border-radius:8px;object-fit:cover;background:var(--bg-2);flex-shrink:0}
+.cap-row .cap-fields{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.cap-row .cap-fields input{width:100%;border:1px solid transparent;background:transparent;border-radius:8px;padding:3px 6px;font-size:13.5px;line-height:1.4;color:var(--text);outline:none}
+.cap-row .cap-fields input.cap-title{font-weight:750}
+.cap-row .cap-fields input.cap-artist{font-size:12.5px;color:var(--muted)}
+.cap-row .cap-fields input:focus{border-color:rgba(0,205,60,.6);background:#fff}
+.cap-row .cap-state{font-size:11px;color:var(--faint);line-height:1.4;padding:0 6px}
+.cap-row .cap-state.ok{color:var(--accent-deep);font-weight:700}
+.cap-row .cap-state.miss{color:#8a6d1f}
+.cap-paste{border-top:1px dashed var(--line-2);padding-top:6px}
+.cap-paste summary{cursor:pointer;font-size:12.5px;font-weight:750;color:var(--muted);padding:6px 0;list-style:none}
+.cap-paste summary::-webkit-details-marker{display:none}
+.cap-paste summary::after{content:'＋';float:right;color:var(--faint);font-weight:800}
+.cap-paste[open] summary::after{content:'−'}
+.cap-paste textarea{width:100%;min-height:110px;background:#f8fafc;border:1px solid var(--line-2);border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.6;outline:none;resize:vertical}
+.cap-paste .btn{margin-top:6px}
+.cap-empty{font-size:12.5px;color:var(--muted);padding:12px 2px;line-height:1.6}
 
 /* ---------- 새 버전 알림 (자동 업데이트) ---------- */
 .update-bar{
@@ -896,23 +927,23 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     </div>
 
     <section class="rec-section">
-      <div class="rec-head"><h2>🎧 오늘의 추천곡</h2><span class="sub">매일 바뀌는 큐레이션</span></div>
+      <div class="rec-head"><h2>🎧 오늘의 추천곡</h2><span class="sub">매일 바뀌는 큐레이션</span><button class="btn small ghost rec-refresh" type="button" data-rec-refresh="recToday" aria-label="오늘의 추천곡 새로고침" title="다른 곡 추천받기">↻</button></div>
       <p class="rec-desc" id="recTodayDesc"></p>
       <ul class="list" id="recToday"></ul>
     </section>
 
     <section class="rec-section">
-      <div class="rec-head"><h2>💬 멜론 감성</h2><span class="sub">가만히 듣기 좋은 발라드</span></div>
+      <div class="rec-head"><h2>💬 멜론 감성</h2><span class="sub">가만히 듣기 좋은 발라드</span><button class="btn small ghost rec-refresh" type="button" data-rec-refresh="recEmotion" aria-label="멜론 감성 새로고침" title="다른 곡 추천받기">↻</button></div>
       <ul class="list" id="recEmotion"></ul>
     </section>
 
     <section class="rec-section">
-      <div class="rec-head"><h2>🚗 드라이브</h2><span class="sub">창문 열면 더 좋은 곡</span></div>
+      <div class="rec-head"><h2>🚗 드라이브</h2><span class="sub">창문 열면 더 좋은 곡</span><button class="btn small ghost rec-refresh" type="button" data-rec-refresh="recDrive" aria-label="드라이브 새로고침" title="다른 곡 추천받기">↻</button></div>
       <ul class="list" id="recDrive"></ul>
     </section>
 
     <section class="rec-section">
-      <div class="rec-head"><h2>🌙 밤에 듣는 노래</h2><span class="sub">불 끄고 한 곡</span></div>
+      <div class="rec-head"><h2>🌙 밤에 듣는 노래</h2><span class="sub">불 끄고 한 곡</span><button class="btn small ghost rec-refresh" type="button" data-rec-refresh="recNight" aria-label="밤에 듣는 노래 새로고침" title="다른 곡 추천받기">↻</button></div>
       <ul class="list" id="recNight"></ul>
     </section>
 
@@ -924,7 +955,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
 
     <p class="meta-foot">
       곡 정보와 가사는 공개 음악 정보에서 가져와요.<br>
-      멜론 TOP 100 <b class="chart-date-foot" id="chartDateFoot">2026.12.16</b> 기준 · 재생리스트·설정은 이 브라우저에만 저장됩니다.
+      멜론 TOP 100 <b class="chart-date-foot" id="chartDateFoot">2027.01.01</b> 기준 · 재생리스트·설정은 이 브라우저에만 저장됩니다.
     </p>
   </section>
 
@@ -933,7 +964,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     <div class="panel-head">
       <h2>🏆 멜론 TOP 100</h2>
       <div class="chart-stamp">
-        <span class="chart-date" id="chartDate" title="차트 기준 날짜">2026.12.16</span>
+        <span class="chart-date" id="chartDate" title="차트 기준 날짜">2027.01.01</span>
         <button class="btn small ghost chart-refresh" id="btnChartRefresh" type="button" aria-label="차트 새로고침">새로고침</button>
       </div>
     </div>
@@ -972,15 +1003,13 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
         <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 2a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm-1.5 3.4v7.2L16 12l-5.5-3.6z"/></svg>
         지금 재생
       </button>
-      <label class="btn file-btn">
-        <svg viewBox="0 0 24 24"><path d="M12 4v9.2a3 3 0 1 0 2 2.8V8h5V4h-7z"/></svg>
-        내 음원 추가
-        <input type="file" id="fileInput" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus" multiple aria-label="음원 파일 추가">
-      </label>
       <button class="btn ghost" id="btnImportList" type="button">목록 가져오기</button>
+      <label class="btn ghost file-btn" id="btnCaptureImport">📷 캡처로 가져오기
+        <input type="file" id="captureInput" accept="image/*" multiple aria-label="재생리스트 캡처 이미지 고르기">
+      </label>
       <button class="btn ghost" id="btnClearQueue" type="button">비우기</button>
     </div>
-    <p class="lib-hint" id="libHint">음원 파일은 여러 개를 한 번에 담을 수 있어요. 다른 앱의 재생목록(.m3u · .txt)은 <b>목록 가져오기</b>로 넣어 보세요.</p>
+    <p class="lib-hint" id="libHint">다른 앱의 재생목록(.m3u · .txt)은 <b>목록 가져오기</b>로, 재생목록 화면을 캡처한 사진은 <b>📷 캡처로 가져오기</b>로 넣어 보세요. 여러 장을 한 번에 고를 수 있어요.</p>
     <ul class="list" id="queueList"></ul>
     <div class="empty" id="queueEmpty">
       <span class="big">🎧</span>
@@ -1168,7 +1197,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
      ========================================================= */
   const LS_KEY = 'pickleMusic.v1';
   // 이 빌드의 버전 — 서버 index.html 의 <meta name="app-build"> 와 다르면 새 판이 올라온 것
-  const APP_BUILD_VERSION = 'v2.2';
+  const APP_BUILD_VERSION = 'v2.3';
 
   /* =========================================================
      호스팅 배지 회피 (deed.page)
@@ -1771,114 +1800,13 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
        앨범아트·30초 미리듣기는 Apple iTunes Search API로 매칭했습니다.
      ========================================================= */
   // 차트 기준 날짜 — 화면에는 년·월·일까지만 보여 준다 (시간은 표시하지 않음)
-  const CHART_DATE = '2026.12.16';
-  const MELON_TOP100 = [
-    {"r":1,"t":"꿈꾸던 어른이 되었나요?","a":"머무르","te":"The Adult I Dreamed Of","ae":"MEOMURU","al":"The Adult I Dreamed Of - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/04/26/86/04268661-4972-f0fa-5699-7ce96d9a4e6b/8800362305407.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/3f/98/25/3f982516-5f71-4f58-0a45-102cc66eb8d5/mzaf_4446296067007513752.plus.aac.p.m4a","ms":207429,"i":6781521710,"ytv":"JJx_WQXOeK0"},
-    {"r":2,"t":"연애의 조건","a":"베스티","te":"Love Options","ae":"BESTie","al":"Hot Baby","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/4d/13/28/4d13284d-589d-1692-13c4-2c6a5aa59039/KM0002852-_-0728.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/93/83/0c/93830c68-4988-dfe9-5781-302b891b3a6a/mzaf_16654455374543688409.plus.aac.p.m4a","ms":192070,"i":903770033,"ytv":"VZvXcMXaEFQ"},
-    {"r":3,"t":"체포하겠어","a":"아일릿(ILLIT)","te":"You’re Under Arrest","ae":"ILLIT","al":"BREAK EVEN - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b9/40/bf/b940bf84-9f10-15e6-423f-3cdca2bbdd21/823375411949_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/99/99/7a/99997a0f-d9eb-bfd4-32fc-1e71cce95c43/mzaf_3667811440805358624.plus.aac.p.m4a","ms":181912,"i":6818511627,"ytv":"qsqvJpOgrWw"},
-    {"r":4,"t":"With","a":"리센느 (RESCENE)","te":"With","ae":"RESCENE","al":"PULSE - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b3/df/b7/b3dfb7ba-715f-1f5a-5528-eb82acd5225a/888272191394_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/36/b8/dd/36b8ddfa-df14-c318-e9af-b8e2534f5f67/mzaf_10319426178530159836.plus.aac.p.m4a","ms":191000,"i":6828335406,"ytv":"rodFpxo7wkE"},
-    {"r":5,"t":"NEON","a":"A2O & A2O LITE","te":"NEON","ae":"A2O & A2O LITE","al":"NEON - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/47/9c/af/479caf36-9941-3b8e-51f5-98e761463502/888272190403_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/40/43/b8/4043b833-ec96-7807-fd8c-f74a62e777f3/mzaf_2462934578689260207.plus.aac.p.m4a","ms":208000,"i":6820428730,"ytv":"rlYOsUfpi3M"},
-    {"r":6,"t":"LOVE ATTACK","a":"리센느 (RESCENE)","te":"LOVE ATTACK","ae":"RESCENE","al":"SCENEDROME - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/43/0b/4c/430b4c8e-3cb8-da27-648f-435ec3b391a6/8804775334160.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/6a/c5/ec/6ac5ecf5-6e26-e551-0b1d-d9f2fcb253a2/mzaf_18228858557779313654.plus.aac.p.m4a","ms":181560,"i":1764485170,"ytv":"1uDzUPzS2w8"},
-    {"r":7,"t":"생각을 멈추다 보면","a":"최유리","te":"When I stop thinking","ae":"Choi Yu Ree","al":"When I stop thinking - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/32/97/bc/3297bccf-d292-f9de-04ef-58d346cde6cf/191953315522.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/a0/bc/bb/a0bcbb06-2d6a-4df1-e74f-656a649e9808/mzaf_14842535349142322389.plus.aac.p.m4a","ms":196093,"i":1717383449,"ytv":"jWYFI10cZfw"},
-    {"r":8,"t":"백화요란","a":"리센느 (RESCENE)","te":"Inside Out","ae":"RESCENE","al":"PULSE - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b3/df/b7/b3dfb7ba-715f-1f5a-5528-eb82acd5225a/888272191394_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/c8/88/c4/c888c485-2050-445a-24c5-4a5faa054711/mzaf_7710752617510073144.plus.aac.p.m4a","ms":211000,"i":6828335411,"ytv":"nrBsmCzbE0U"},
-    {"r":9,"t":"퇴사할게여 (Narr. 기안84)","a":"소연 (SOYEON)","te":"I’m gonna TOESA (feat. Kian84)","ae":"SOYEON","al":"What a Wonderful Life","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/ea/cf/ad/eacfadf8-14ab-07e4-d69b-b4c0c3897235/8804775411847.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/15/e1/18/15e11823-2c71-072f-2b85-9019ea993dae/mzaf_16783251520605585580.plus.aac.p.m4a","ms":211575,"i":6804744599,"ytv":"nxdxwZztGj0"},
-    {"r":10,"t":"Love is Blind (Feat. Jung Kook of BTS)","a":"코드 쿤스트 (CODE KUNST), 정국","te":"Love is Blind","ae":"CODE KUNST & Jung Kook","al":"Prankstar","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/5b/7d/f8/5b7df8d8-091e-748c-f992-5994f9650738/FrontCoverImage_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/bf/20/34/bf203453-07b0-3599-c453-45800cc6b8db/mzaf_12826685518643516091.plus.aac.p.m4a","ms":198000,"i":6841269754,"ytv":"12s3TIigzeI"},
-    {"r":11,"t":"Deja Vu","a":"리센느 (RESCENE)","te":"Deja Vu","ae":"RESCENE","al":"Dearest - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e3/4e/e4/e34ee4d9-47a3-8b51-b6cc-4d991508f0b5/cover_KM0023041_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/08/47/ac/0847ac83-1c65-e840-bf12-f6530c2da6e8/mzaf_4114291550689561164.plus.aac.p.m4a","ms":184000,"i":1822439986,"ytv":"_1juftZumOQ"},
-    {"r":12,"t":"Pretty Girl","a":"리센느 (RESCENE)","te":"Pretty Girl","ae":"RESCENE","al":"Pretty Girl - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/44/70/65/44706599-2480-efab-7cfe-564b5e254b25/888272184075_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/e4/df/9e/e4df9e2a-0671-503e-2e6e-107b424b78d5/mzaf_52784464605337022.plus.aac.p.m4a","ms":210000,"i":6786111946,"ytv":"YVjcmz9sBIs"},
-    {"r":13,"t":"갑자기","a":"아이오아이 (I.O.I)","te":"Suddenly","ae":"I.O.I","al":"I.O.I 3rd MINI ALBUM (I.O.I : LOOP) - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/4e/f0/d9/4ef0d927-e14f-49c7-b273-e92ed3ce354b/888272181623_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/2f/f9/b5/2ff9b590-9405-acb8-4596-f77e680ecc4f/mzaf_4211101374025559833.plus.aac.p.m4a","ms":195000,"i":6769328214,"ytv":"R5By6ms2a3Y"},
-    {"r":14,"t":"Drowning","a":"WOODZ","te":"Drowning","ae":"WOODZ","al":"OO-LI","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/07/91/0d/07910df6-5ab5-0867-3be5-900cf9d11018/cover_KM0016894_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a4/c5/cd/a4c5cd9d-656f-3da4-bcd7-09dc0d85dedd/mzaf_13926981520489315547.plus.aac.p.m4a","ms":244987,"i":1683448656,"ytv":"NbKH4iZqq1Y"},
-    {"r":15,"t":"REDRED","a":"코르티스 (CORTIS)","te":"REDRED","ae":"CORTIS","al":"GREENGREEN - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/9b/5f/47/9b5f4711-dc78-2dea-6721-d06709ea5121/198704992810_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b9/a9/23/b9a92352-f4a2-fd4e-c2de-4985bc38133c/mzaf_7598194542973128311.plus.aac.p.m4a","ms":163002,"i":1887671067,"ytv":"5sOgJQ3N03Q"},
-    {"r":16,"t":"외사랑 (feat. 최유리)","a":"진영 (GOT7)","te":"One-sided love (feat. Choi Yu Ree)","ae":"Jinyoung","al":"Said & Done - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/47/15/30/47153017-00a5-5979-0f4a-9d69c1f77514/cover_KM0024614_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/aa/30/fd/aa30fd3f-5d9f-b0c2-7434-d624eec1786e/mzaf_4718711894853024301.plus.aac.p.m4a","ms":196000,"i":6766741789,"ytv":"v8mCh6TZfEU"},
-    {"r":17,"t":"기립","a":"빅뱅 (BIGBANG)","te":"GiiiRIP","ae":"BIGBANG","al":"GiiiRIP - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/13/29/40/132940f6-6b2d-7625-46be-2f22590c0bb3/8809519881573_cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b3/0a/e9/b30ae913-c187-b3d5-1f02-dc75bbc480bc/mzaf_4862604686871919170.plus.aac.p.m4a","ms":164145,"i":6834436963,"ytv":"IQI2qaqHFlg"},
-    {"r":18,"t":"BAD","a":"에이티즈 (ATEEZ)","te":"BAD","ae":"ATEEZ","al":"GOLDEN HOUR : Part.5 - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/15/5e/a0/155ea070-3f0d-84ae-7883-128ecd9ed5bf/196874257944.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/ed/1e/3e/ed1e3e69-c85a-eeda-fb06-bc0146d71aad/mzaf_15637797788600386546.plus.aac.p.m4a","ms":156035,"i":6770401926,"ytv":"3F9jlnANW08"},
-    {"r":19,"t":"Looks Can Kill","a":"아이브 (IVE)","te":"Looks Can Kill","ae":"IVE","al":"Looks Can Kill - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/01/2f/77/012f77a7-f38e-6799-5e8b-16d0756df44d/885288585919.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b0/cf/66/b0cf663c-2092-6695-d89d-c42f5ef5b691/mzaf_283039607585779770.plus.aac.p.m4a","ms":195560,"i":6822369089},
-    {"r":20,"t":"만찬가","a":"태연 (TAEYEON)","te":"Bansanka","ae":"TAEYEON","al":"J-POP REMAKE Vol.1 - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/fb/64/dc/fb64dc58-5e47-9e5d-a695-baa40839c6f2/cover_KM0024853_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b7/2f/78/b72f7800-3f22-b379-08c9-745ef4582b52/mzaf_1753256199352688143.plus.aac.p.m4a","ms":219000,"i":6783734896,"ytv":"UOKLtaE2U90"},
-    {"r":21,"t":"삐그덕 (Feat. 아이유)","a":"Crush","te":"seesaw (feat. IU)","ae":"Crush","al":"seesaw (feat. IU) - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/88/be/eb/88beebd5-76f0-1845-91ad-6f80764488af/191953587608.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/1e/b6/5d/1eb65db9-636a-2b34-7fb5-f376a854dd5b/mzaf_2150011820532314359.plus.aac.p.m4a","ms":181000,"i":6822679368,"ytv":"bB8rDZPNjyI"},
-    {"r":22,"t":"Heavy Serenade","a":"NMIXX","te":"Heavy Serenade","ae":"NMIXX","al":"Heavy Serenade - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/d4/4b/ad/d44bad0b-9d7b-f68c-f6d7-3eca7036036d/8809928958262_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/06/56/9a/06569a82-fced-ad65-039c-ebc578a8b826/mzaf_12828197655391223632.plus.aac.p.m4a","ms":180000,"i":1892154309,"ytv":"hGqYdubpcCM"},
-    {"r":23,"t":"어떻게 이별까지 사랑하겠어, 널 사랑하는 거지","a":"악뮤 (AKMU)","te":"How can I love the heartbreak, you're the one I love","ae":"AKMU","al":"SAILING","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/e4/a2/80/e4a28015-490b-255a-ff26-aadd6257cfa1/AKMU_DS.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/14/16/55/1416558a-2bc2-a6a3-6943-cbb7bb61709d/mzaf_5601978480163855394.plus.aac.p.m4a","ms":290096,"i":1480802550,"ytv":"KczYjTVrK_o"},
-    {"r":24,"t":"너의 모든 순간","a":"성시경","te":"Every moment of you","ae":"Sung Si Kyung","al":"My Love From the Star (Original Soundtrack) Part 7 - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/47/ae/64/47ae647e-5628-8e5b-59a2-bd6a94748439/ticket.dcymrccv.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/70/f0/29/70f02974-6933-d923-a598-b04830f6ab92/mzaf_2030237428571393423.plus.aac.p.m4a","ms":243436,"i":1859791980,"ytv":"OdFVPP_Rcos"},
-    {"r":25,"t":"Good Goodbye","a":"화사 (HWASA)","te":"Good Goodbye","ae":"HWASA","al":"Good Goodbye - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/7c/bd/f4/7cbdf4a9-50e6-ec52-7e54-644c80e6b86d/cover_KM0023526_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b5/9d/98/b59d98fd-da28-fc3b-fac0-6597a4d38b36/mzaf_15044846596962205173.plus.aac.p.m4a","ms":223000,"i":1843518968,"ytv":"QxGt54-oh1A"},
-    {"r":26,"t":"It′s Me","a":"아일릿(ILLIT)","te":"It's Me","ae":"ILLIT","al":"MAMIHLAPINATAPAI - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/db/56/04/db5604ab-c7f4-b982-8c76-98ee766ac294/823375069195_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/08/ae/11/08ae11aa-40b1-231d-4013-12ca6de70701/mzaf_12606446026212796138.plus.aac.p.m4a","ms":138284,"i":1887194026,"ytv":"XDzGoMtSqZA"},
-    {"r":27,"t":"첫 눈","a":"EXO","te":"The First Snow","ae":"EXO","al":"Miracles in December - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/ae/ae/5b/aeae5b60-57e1-a742-084c-06e4fcbc6707/asset.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/8d/87/85/8d878519-8c46-d57a-1c30-963cc793f521/mzaf_8217416531806585831.plus.aac.p.m4a","ms":207740,"i":854908536,"ytv":"h0b4nw7NDhA"},
-    {"r":28,"t":"Runaway","a":"리센느 (RESCENE)","te":"Runaway","ae":"RESCENE","al":"Runaway - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/6c/94/62/6c946232-183b-9e28-01c8-d630b41ca3a8/888272179019_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/8c/b8/2b/8cb82b16-a181-a4a6-c745-7187bcf20b64/mzaf_2745322250276907813.plus.aac.p.m4a","ms":182000,"i":1889474652,"ytv":"op05giODUE0"},
-    {"r":29,"t":"사랑하게 될 거야","a":"한로로","te":"Landing in Love","ae":"HANRORO","al":"Take-off - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/c2/ef/87/c2ef8779-f3bb-5a1c-ef6f-c27185e62446/8809936067307.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/1d/14/b0/1d14b0a6-773d-7a46-fc1e-cd9855da0029/mzaf_18331909942495617093.plus.aac.p.m4a","ms":165000,"i":1703196825,"ytv":"Snyan1_jGWc"},
-    {"r":30,"t":"내게 사랑이 뭐냐고 물어본다면","a":"로이킴","te":"If You Ask Me What Love Is","ae":"Roy Kim","al":"If You Ask Me What Love Is - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b5/f7/17/b5f7170a-c9fa-35e3-d2a0-94e4cdeb145e/888272141344_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/c5/24/fb/c524fbf4-99e3-a212-4ab3-88857dbf0fbc/mzaf_2812632802179601372.plus.aac.p.m4a","ms":223040,"i":1773218828,"ytv":"ZcHRydIz0eM"},
-    {"r":31,"t":"기쁨, 슬픔, 아름다운 마음","a":"악뮤 (AKMU)","te":"Joy, Sorrow, A Beautiful Heart","ae":"AKMU","al":"FLOWERING","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/43/aa/35/43aa3529-1776-70fb-fe49-2bb59a7680f2/8800367489775_cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/db/13/f4/db13f4e6-81ca-0d40-ee89-047c46d7744b/mzaf_13722675252766050209.plus.aac.p.m4a","ms":276920,"i":1887773339,"ytv":"eNiPuDEUQpQ"},
-    {"r":32,"t":"RUDE!","a":"하츠투하츠 (Hearts2Hearts)","te":"RUDE!","ae":"Hearts2Hearts","al":"RUDE! - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/78/b9/fb/78b9fb30-169a-eab0-38e9-8df725f8f2d6/888735954603.png/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/01/3c/36/013c3684-7121-8f9f-6eb5-00b610ac055c/mzaf_16203782190977593201.plus.aac.p.m4a","ms":200000,"i":1875146815,"ytv":"Q4AE3ub4nBM"},
-    {"r":33,"t":"캐치 캐치","a":"최예나 (YENA)","te":"Catch Catch","ae":"YENA","al":"LOVE CATCHER - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/2d/1f/99/2d1f997c-6d8b-c312-2156-c2a1ae969c03/888272177749_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/c8/d2/84/c8d28401-51c5-38f2-9755-bbf946295875/mzaf_10572907630694741693.plus.aac.p.m4a","ms":180000,"i":1882581639,"ytv":"sjtyqmA-pH4"},
-    {"r":34,"t":"봄 내음보다 너를","a":"김나영","te":"A Letter for You","ae":"Kim Na Young","al":"A Letter for You - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/14/33/5a/14335adb-75f6-7804-ac40-3036e7171207/cover_-.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/8b/1a/ed/8b1aed96-5ac2-56f7-e54d-72e3a7190be7/mzaf_525042031790735069.plus.aac.p.m4a","ms":217293,"i":1562973799,"ytv":"D9IVOL9felk"},
-    {"r":35,"t":"0+0","a":"한로로","te":"0+0","ae":"HANRORO","al":"JAMONG SALGU CLUB","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/c8/a4/c6/c8a4c64f-89b3-9ef2-473f-4ad423a03c5b/887928030421.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/71/54/44/715444f6-07c8-dee7-0d3d-e7ec40a6083b/mzaf_5365981198691637507.plus.aac.p.m4a","ms":192000,"i":1828393595,"ytv":"sgxwL8V39Lc"},
-    {"r":36,"t":"LEMONADE","a":"aespa","te":"LEMONADE","ae":"aespa","al":"LEMONADE - The 2nd Album","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/95/98/a0/9598a090-7948-5bf1-a6ac-7fde80d26874/888735955211_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/29/50/39/295039aa-42fd-b70d-7bac-cf1076f26142/mzaf_4797464221093284603.plus.aac.p.m4a","ms":187000,"i":1893742010,"ytv":"LBhcqYqeu0U"},
-    {"r":37,"t":"타임캡슐","a":"다비치","te":"TIME CAPSULE","ae":"DAVICHI","al":"TIME CAPSULE - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/06/36/87/06368739-9cd1-1a28-88f1-3345daabd125/8804775422720.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/14/50/ba/1450bab6-1894-ee49-105e-65f4656769b2/mzaf_6027848877454513082.plus.aac.p.m4a","ms":252000,"i":1845310197,"ytv":"aLUvL0mNQmY"},
-    {"r":38,"t":"Popcorn","a":"도경수(D.O.)","te":"Popcorn","ae":"D.O.","al":"BLOSSOM - THE 3RD MINI ALBUM - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/c8/f8/7c/c8f87c57-f335-2faa-5260-5bd6de49cc9f/191953349695.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a8/42/0a/a8420a7e-d060-f908-d15c-bb57df421108/mzaf_14221130035911804642.plus.aac.p.m4a","ms":181320,"i":1743749267,"ytv":"IhKjZk5AYRg"},
-    {"r":39,"t":"HOME SWEET HOME (feat. 태양, 대성)","a":"G-DRAGON","te":"HOME SWEET HOME (feat. TAEYANG & DAESUNG)","ae":"G-DRAGON","al":"HOME SWEET HOME (feat. TAEYANG & DAESUNG) - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/a4/e1/84/a4e1846a-6158-6a43-30c7-0297e891905e/197342826099_cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/58/a6/39/58a63960-f6b2-0ee2-ea8a-934b616bc0f3/mzaf_6916116820022345245.plus.aac.p.m4a","ms":211331,"i":1780635199,"ytv":"kyYyXncI3jw"},
-    {"r":40,"t":"어제보다 슬픈 오늘","a":"우디 (Woody)","te":"Sadder Than Yesterday","ae":"Woody","al":"Sadder Than Yesterday - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/fc/c7/95/fcc79507-2b0b-095d-d047-6e02b65915bf/cover_KM0021961_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/84/16/c2/8416c2ff-f275-b0c1-ce7e-ebd6bd94826a/mzaf_10168226865120941574.plus.aac.p.m4a","ms":236240,"i":1805510091,"ytv":"29lj9jFfJvY"},
-    {"r":41,"t":"사랑은 늘 도망가","a":"임영웅","te":"Love Always Run Away","ae":"Lim Young Woong","al":"Young Lady And Gentleman (Original Television Soundtrack), Pt. 2 - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/fa/64/36/fa64368b-7f42-f708-d7bb-62bed44510e5/191953142210.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/ae/90/84/ae908405-9d12-f14e-9a04-915a9598042c/mzaf_9716171885961585856.plus.aac.p.m4a","ms":242760,"i":1589204991,"ytv":"Jr_2uyCJVUc"},
-    {"r":42,"t":"Blue Valentine","a":"NMIXX","te":"Blue Valentine","ae":"NMIXX","al":"Blue Valentine","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/a7/5d/54/a75d54db-b997-d410-b6dd-25f7e766392a/8809928955148_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/1f/59/35/1f59352b-302e-2631-6959-5a9b44251e4e/mzaf_17173132131021232743.plus.aac.p.m4a","ms":186000,"i":1839523842,"ytv":"TLftyCObb_E"},
-    {"r":43,"t":"Pinball","a":"리센느 (RESCENE)","te":"Pinball","ae":"RESCENE","al":"SCENEDROME - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/43/0b/4c/430b4c8e-3cb8-da27-648f-435ec3b391a6/8804775334160.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/90/52/98/90529862-1dd3-ef47-80ab-dbf5fd4a893c/mzaf_16987686986345600516.plus.aac.p.m4a","ms":192973,"i":1764485172,"ytv":"oP-WPpwBz80"},
-    {"r":44,"t":"천상연","a":"이창섭","te":"Heavenly fate","ae":"LEECHANGSUB","al":"Heavenly fate (Original Soundtrack from the Webtoon A Not So Fairy Tale) - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/17/b8/d7/17b8d742-378f-9735-3e1b-d7c4ee0f1d80/X_LEE_CHANGSUB.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/52/1c/b0/521cb0e3-b417-d9f2-ed83-e2a2539d2c34/mzaf_14819611516898753188.plus.aac.p.m4a","ms":271173,"i":1731682480,"ytv":"BXzoYQ-3ETs"},
-    {"r":45,"t":"BiiiG","a":"빅뱅 (BIGBANG)","te":"BiiiG","ae":"BIGBANG","al":"BiiiG - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/c5/d9/3a/c5d93ab5-12ac-3800-c13d-e57b819b6d89/8809519881443_cover.png/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/c6/43/7a/c6437aca-0aaa-516f-ce28-e588cb0c5c45/mzaf_1050702449403311044.plus.aac.p.m4a","ms":164208,"i":6801365250,"ytv":"ZBFzUSdS2nI"},
-    {"r":46,"t":"그대만 있다면 (여름날 우리 X 너드커넥션 (Nerd Connection))","a":"너드커넥션 (Nerd Connection)","te":"If I have you only (My love)","ae":"Nerd Connection","al":"If I have you only (My love) - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/66/39/f0/6639f07c-9350-c249-6558-72e4c88ce7fe/cover_KM0018050_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/da/0a/2d/da0a2dd0-fa64-a33e-0fae-cf246046f02d/mzaf_6788438172202768117.plus.aac.p.m4a","ms":250573,"i":1702792482,"ytv":"IMWT6937uUs"},
-    {"r":47,"t":"눈이 오잖아(Feat.헤이즈)","a":"이무진","te":"When it snows (feat. HEIZE)","ae":"LEE Mujin","al":"When it snows (feat. HEIZE) - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/26/2d/da/262ddac9-329d-fb00-8e3f-1d6f2d3219e5/cover_KM0014407_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/32/ff/ba/32ffba17-e7db-6c05-026b-80382b4f80f2/mzaf_7677612160054036000.plus.aac.p.m4a","ms":232027,"i":1598537212,"ytv":"Q8a1Im3LIQo"},
-    {"r":48,"t":"모든 날, 모든 순간","a":"폴킴","te":"Every Day, Every Moment","ae":"Paul Kim","al":"Should We Kiss First? (Original Television Soundtrack), Pt. 3 - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/fb/45/a5/fb45a5f3-e172-f3c7-05df-733d16c8fc31/OST3_A_Fin.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/fd/02/65/fd026582-acff-107b-657e-725e82ade606/mzaf_13214848125267621317.plus.aac.p.m4a","ms":210493,"i":1360245440,"ytv":"A8-ENEqhQjg"},
-    {"r":49,"t":"Finest Thing","a":"리센느 (RESCENE)","te":"Finest Thing","ae":"RESCENE","al":"PULSE - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b3/df/b7/b3dfb7ba-715f-1f5a-5528-eb82acd5225a/888272191394_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b8/d5/0c/b8d50cd5-a15a-7a83-60e7-9c8b6cabb499/mzaf_2747877822827654538.plus.aac.p.m4a","ms":140000,"i":6828335132,"ytv":"V_kzqTam8lQ"},
-    {"r":50,"t":"Seven (feat. Latto) - Clean Ver.","a":"정국","te":"Seven (Clean Ver.)","ae":"Jung Kook & Latto","al":"GOLDEN","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/86/78/b4/8678b4b3-2341-7239-b6cb-bcfdaef0e4e0/196922656545_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/87/fc/7c/87fc7ced-ace9-2ec4-2e8a-c9a64c841a15/mzaf_3965990725450677139.plus.aac.p.m4a","ms":184160,"i":1709555102,"ytv":"1PkSePIyfHk"},
-    {"r":51,"t":"이 밤을 빌려 말해요","a":"PLAVE","te":"Borrow your night","ae":"PLAVE","al":"Borrow your night (Original Soundtrack from \"Even If This Love Disappears Tonight\") - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/f7/b1/bf/f7b1bf56-468f-1f75-a22c-0998553ea40e/cover_KM0024035_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/1b/40/ab/1b40ab61-92bd-961e-e27b-f1b831235c67/mzaf_4473505657018053627.plus.aac.p.m4a","ms":180000,"i":1864310245,"ytv":"eDlYB_e5k3c"},
-    {"r":52,"t":"모르시나요(PROD.로코베리)","a":"조째즈","te":"Don't you know","ae":"ZO ZAZZ","al":"Don't you know - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/05/6a/eb/056aeb47-6b15-4cc1-d6b4-d5fe50b167c7/cover_KM0020833_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b9/0a/bc/b90abc5d-852b-1053-d417-4ab8803f6507/mzaf_14725315023659650528.plus.aac.p.m4a","ms":301653,"i":1787478137,"ytv":"304DNFmHN5U"},
-    {"r":53,"t":"소나기","a":"이클립스 (ECLIPSE)","te":"Sudden Shower","ae":"ECLIPSE","al":"Lovely Runner, Pt. 1 (Original Soundtrack)","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/41/84/09/418409b3-7485-6cc0-9533-584fb0eecfaf/888272132571_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/c1/7d/0e/c17d0eed-ff18-f551-46fc-5218bb7d390a/mzaf_16979871769398553272.plus.aac.p.m4a","ms":233699,"i":1739750624,"ytv":"ESWcsKySnNs"},
-    {"r":54,"t":"멸종위기사랑","a":"이찬혁","te":"Endangered Love","ae":"LEE CHANHYUK","al":"EROS","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/cd/70/83/cd708321-2be1-ffa8-67db-a40d473e9557/8809519880798_cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/2b/4e/03/2b4e03ec-1dc4-8590-a3ad-b8a1d74d94dd/mzaf_3347605071556703632.plus.aac.p.m4a","ms":220203,"i":1825027874,"ytv":"bLahVNBGdLQ"},
-    {"r":55,"t":"toxic till the end","a":"로제 (ROSÉ)","te":"toxic till the end","ae":"ROSÉ","al":"rosie","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/2d/14/66/2d14661b-345b-d0f3-4e86-56ef626e68aa/075679629203.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/45/15/49/451549d8-ddd7-dad4-0f3d-588a0c9d1b98/mzaf_17766988925119316702.plus.aac.p.m4a","ms":156686,"i":1771105929,"ytv":"f73laCUMUW0"},
-    {"r":56,"t":"봄날","a":"방탄소년단","te":"Spring Day","ae":"BTS","al":"YOU NEVER WALK ALONE","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/ce/fb/eb/cefbebd4-d53b-8d6c-33cf-2ee55408bd79/8804775077494_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/ba/76/d5/ba76d586-0dac-c800-f08d-467aef7dc9c0/mzaf_12707603572181808804.plus.aac.p.m4a","ms":274097,"i":1596529381,"ytv":"ZO1xdXOXarc"},
-    {"r":57,"t":"MEME","a":"리센느 (RESCENE)","te":"MEME","ae":"RESCENE","al":"PULSE - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b3/df/b7/b3dfb7ba-715f-1f5a-5528-eb82acd5225a/888272191394_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/38/67/85/38678538-ed8a-cc7f-65f4-8060834f7c3c/mzaf_8730200582415754783.plus.aac.p.m4a","ms":181000,"i":6828335417,"ytv":"uGM5hvD6ku4"},
-    {"r":58,"t":"주저하는 연인들을 위해","a":"잔나비","te":"For Lovers Who Hesitate","ae":"JANNABI","al":"Legend","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/fc/a9/b2/fca9b2d4-b1ed-92e8-2e5f-1838d77cbce7/cover-_NEW.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b1/a4/0a/b1a40a3e-65ca-f51b-3bb9-12145d970895/mzaf_509885747699732949.plus.aac.p.m4a","ms":265000,"i":1456103133,"ytv":"t8P-zdkoeJA"},
-    {"r":59,"t":"소문의 낙원","a":"악뮤 (AKMU)","te":"Paradise of Rumors","ae":"AKMU","al":"FLOWERING","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/43/aa/35/43aa3529-1776-70fb-fe49-2bb59a7680f2/8800367489775_cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/d2/62/19/d26219c9-2b17-7002-0ee7-caf804dbac64/mzaf_9289696188997959827.plus.aac.p.m4a","ms":218480,"i":1887773335,"ytv":"6Xa1VDLACPo"},
-    {"r":60,"t":"청춘만화","a":"이무진","te":"Coming Of Age Story","ae":"LEE Mujin","al":"Youth - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/ac/d1/46/acd14621-b7e3-42fe-29e9-8f7a80f700c7/8804775389948_cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/43/d5/b5/43d5b59d-b348-4d5a-1429-5eefae4dbd44/mzaf_2413859798819765066.plus.aac.p.m4a","ms":275173,"i":1786303336,"ytv":"PBp8c0qCKno"},
-    {"r":61,"t":"404 (New Era)","a":"키키 (KiiiKiii)","te":"404 (New Era)","ae":"KiiiKiii","al":"Delulu Pack - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/1c/b4/81/1cb481b3-9b5b-83bf-e047-41e3089b0653/199806885123.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/ef/d8/84/efd884da-ffb3-dff0-1c53-05ee61d7baa1/mzaf_9160660066743675925.plus.aac.p.m4a","ms":179587,"i":1866860733,"ytv":"MUny_GDYIDM"},
-    {"r":62,"t":"그대 작은 나의 세상이 되어","a":"카더가든","te":"My whole world","ae":"Car, the garden","al":"Absence - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music123/v4/a1/f1/d9/a1f1d9ed-4367-b40e-42ac-27992280a208/Car_the_garden.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/9e/4d/6b/9e4d6b40-5292-f125-f642-3e5fc8651608/mzaf_9967257224324163247.plus.aac.p.m4a","ms":205827,"i":1661608702,"ytv":"jCKcEoZrlJQ"},
-    {"r":63,"t":"Dynamite","a":"방탄소년단","te":"Dynamite","ae":"BTS","al":"BE","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/22/f3/8f/22f38fb9-1690-326a-d891-7aa946c2b06f/195497623273_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a3/a0/a6/a3a0a6b5-4715-b872-1aff-21e42634d9cd/mzaf_7224423421767640589.plus.aac.p.m4a","ms":199054,"i":1596532400,"ytv":"HaEYUJ2aRHs"},
-    {"r":64,"t":"너에게 닿기를","a":"10CM","te":"To Reach You","ae":"10CM","al":"To Reach You - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b1/d6/d1/b1d6d19a-ff6b-8045-1c8b-4134d3431003/cover_KM0021356_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/99/2a/ec/992aec68-292c-6559-271b-403f53ab3f62/mzaf_1920562236873396478.plus.aac.p.m4a","ms":158680,"i":1800086189,"ytv":"RZMp2kQObCs"},
-    {"r":65,"t":"우리들의 블루스","a":"임영웅","te":"Our Blues, Our Life","ae":"Lim Young Woong","al":"IM HERO","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/d4/da/74/d4da74d7-1c79-e22f-027e-0bd9ed2220f2/8809856807540.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/0b/e8/9e/0be89e52-5a8c-1a83-95f1-96a39e930c17/mzaf_17514836370320953591.plus.aac.p.m4a","ms":207387,"i":1698694050,"ytv":"HlTVBiAZ4v4"},
-    {"r":66,"t":"Whiplash","a":"aespa","te":"Whiplash","ae":"aespa","al":"Whiplash - The 5th Mini Album - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/d5/c1/f5/d5c1f505-f588-775f-df05-c672a8ec22e9/888735949562_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/7d/1b/a1/7d1ba15e-19fb-0411-e503-61e4379abd10/mzaf_16342830676435185944.plus.aac.p.m4a","ms":183227,"i":1772214981,"ytv":"7Eo-TAWu0oo"},
-    {"r":67,"t":"All I Want for Christmas Is You","a":"Mariah Carey","te":"All I Want for Christmas Is You","ae":"Mariah Carey","al":"Merry Christmas","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/c6/b7/27/c6b727f7-3a32-6b43-cee2-05bb71daf1cf/dj.itfmdeif.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/df/93/49/df93491d-65a6-bb2d-eb03-9ad3b3d62438/mzaf_10792594730801509593.plus.aac.p.m4a","ms":241562,"i":585972803,"ytv":"fRyhqobl0sk"},
-    {"r":68,"t":"SWIM","a":"방탄소년단","te":"SWIM","ae":"BTS","al":"ARIRANG","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/e0/a2/b4/e0a2b443-7969-b57a-a591-cb6172c10aa7/198704943959_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/e7/ce/b3/e7ceb389-cb23-f708-cbdb-ff874be51365/mzaf_3407006493764005509.plus.aac.p.m4a","ms":159008,"i":1868482073,"ytv":"qZTVU04UOO4"},
-    {"r":69,"t":"노스탈지아","a":"서동현 (BIG Naughty)","te":"Nostalgia","ae":"BIG Naughty","al":"Nostalgia - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/d9/e1/62/d9e162a7-7125-6cd0-2df5-a4a3c909c285/cover_KM0025140_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/39/c5/23/39c52319-a5cb-6bfd-7c36-10e1126f837d/mzaf_7750304000988123399.plus.aac.p.m4a","ms":195000,"i":6805367598,"ytv":"EIc13cn7tWo"},
-    {"r":70,"t":"BANG BANG","a":"아이브 (IVE)","te":"BANG BANG","ae":"IVE","al":"BANG BANG - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/cd/8b/c2/cd8bc294-4ff3-d952-1bc1-4fb03ed9c4bc/199806248171.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/52/f2/e3/52f2e3c3-4193-9276-61b2-4d41dafca603/mzaf_16657816216153694111.plus.aac.p.m4a","ms":178046,"i":1872628039,"ytv":"TfAiFxoXVlE"},
-    {"r":71,"t":"한 페이지가 될 수 있게","a":"데이식스 (DAY6)","te":"Time of Our Life","ae":"DAY6","al":"The Book of Us : Gravity - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/7c/51/b4/7c51b4a5-a049-ed9c-126f-2eac310060d1/738676857337_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/d3/0a/16/d30a1693-6cfc-004d-7415-3a8a9ed0ef1d/mzaf_2368053571738456111.plus.aac.p.m4a","ms":205576,"i":1689325541,"ytv":"-9fC6oDFl5k"},
-    {"r":72,"t":"Dragon","a":"리센느 (RESCENE)","te":"Dragon","ae":"RESCENE","al":"PULSE - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b3/df/b7/b3dfb7ba-715f-1f5a-5528-eb82acd5225a/888272191394_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/fd/4d/4d/fd4d4d20-6678-1b8d-877b-e8da5c4e9fce/mzaf_5194104855636035765.plus.aac.p.m4a","ms":220000,"i":6828335632,"ytv":"2mi_9Q01MkI"},
-    {"r":73,"t":"헤어지자 말해요","a":"박재정","te":"Let's Say Goodbye","ae":"Parc Jae Jung","al":"Alone","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/34/25/95/342595be-cacf-4fce-490d-caf04297d536/5054197658457.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/80/8d/16/808d1670-450f-17d0-42db-de6164fb3bf6/mzaf_12895476320204007435.plus.aac.p.m4a","ms":243853,"i":1683043399,"ytv":"AMg1locCoN0"},
-    {"r":74,"t":"나는 반딧불","a":"황가람","te":"I'm Firefly","ae":"Hwang Karam","al":"I'm Firefly - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e6/1c/6d/e61c6d78-daa6-e319-78ae-660c4caee9df/cover_KM0020476_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/68/5e/28/685e283d-59cf-0d5b-deec-a8fad9dec25f/mzaf_3645653479767884618.plus.aac.p.m4a","ms":215433,"i":1773943442,"ytv":"9XFGRri2ivs"},
-    {"r":75,"t":"첫 만남은 계획대로 되지 않아","a":"투어스 (TWS)","te":"plot twist","ae":"TWS","al":"Sparkling Blue - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/17/bb/d4/17bbd45f-fee7-a9dd-ff01-e7b174cc1462/196922759543_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/ac/8d/97/ac8d9717-2bbf-b1bf-b2e9-476feea6a480/mzaf_11615065500455071115.plus.aac.p.m4a","ms":152400,"i":1723932648,"ytv":"bKeU99EygzY"},
-    {"r":76,"t":"Love wins all","a":"아이유","te":"Love wins all","ae":"IU","al":"Love wins all - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/e3/56/1e/e3561eb5-de12-790d-569b-53fa22e6b491/cover_KM0019422_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/94/79/f5/9479f56a-ac54-6449-3603-0645090bb3c1/mzaf_7391528050042328078.plus.aac.p.m4a","ms":271080,"i":1726888402,"ytv":"Wu5FY8J6P8Q"},
-    {"r":77,"t":"또또","a":"임영웅","te":"ToTo","ae":"Lim Young Woong","al":"IM HERO 10","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/5d/dd/59/5ddd5939-3b3d-7c3b-3a05-671cc22f8969/8804775412349.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/2f/37/06/2f370665-cbd9-f15f-4938-5611067f3714/mzaf_6337039272187494442.plus.aac.p.m4a","ms":188000,"i":6806907319,"ytv":"2v4VH659WPI"},
-    {"r":78,"t":"사랑인가 봐","a":"멜로망스","te":"Love, Maybe","ae":"MeloMance","al":"Love, Maybe (A Business Proposal Original Soundtrack Special Track) - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/50/f0/fc/50f0fcea-7360-47c0-37d6-4440e97e2862/cover_KM0014772_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/41/10/ee/4110ee0c-7e0b-b0c7-e6b3-1d5288dc377f/mzaf_1679421330560011573.plus.aac.p.m4a","ms":185000,"i":1609910933,"ytv":"0e7uplpFJdE"},
-    {"r":79,"t":"청혼하지 않을 이유를 못 찾았어","a":"이무진","te":"Propose","ae":"LEE Mujin","al":"Propose - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/d9/db/dc/d9dbdc94-0acd-4c70-da78-33d2d15fa1e2/8804775349263_cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a5/56/69/a5566957-2623-ff57-7bc0-110424180692/mzaf_6493109794679857051.plus.aac.p.m4a","ms":262920,"i":1786322516,"ytv":"zdvCLe5fvDc"},
-    {"r":80,"t":"예뻤어","a":"데이식스 (DAY6)","te":"예뻤어","ae":"DAY6","al":"Every DAY6 February - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/fb/95/4d/fb954d1a-e1fa-c644-49f7-80daed95aebf/6942248337217.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview126/v4/a7/39/5b/a7395b62-9095-5c31-caa7-3fb8ac9bfc26/mzaf_16068679700906761015.plus.aac.p.m4a","ms":283195,"i":1695484286,"ytv":"Mhyi9p7T7OM"},
-    {"r":81,"t":"뛰어(JUMP)","a":"BLACKPINK","te":"JUMP","ae":"BLACKPINK","al":"JUMP - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/ee/5e/74/ee5e747e-52e5-458c-e850-0ed3d703b184/8809519880736.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/c0/e5/22/c0e5223b-b169-bd10-5673-78a4a50ee9b1/mzaf_14292064936326881473.plus.aac.p.m4a","ms":164719,"i":1824672652,"ytv":"r6Eei81SuqE"},
-    {"r":82,"t":"다정히 내 이름을 부르면","a":"경서예지, 전건호","te":"If You Lovingly Call My Name","ae":"GyeongseoYeji & 전건호","al":"If You Lovingly Call My Name - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/83/46/3d/83463d03-168d-516e-ed7b-c200ab99417f/cover-_-_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/2e/91/12/2e911249-458a-d4de-58bb-869cd4b79c16/mzaf_790687468891224141.plus.aac.p.m4a","ms":231339,"i":1568469129,"ytv":"z127C11tKsg"},
-    {"r":83,"t":"HAPPY","a":"데이식스 (DAY6)","te":"HAPPY","ae":"DAY6","al":"Fourever","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/9e/e8/6e/9ee86ed8-4dcf-ac99-e49a-95fb2151b4ac/8809928951515_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/83/3e/6b/833e6baa-3767-5f1d-e651-8b27fc4c9a25/mzaf_6192446484966640638.plus.aac.p.m4a","ms":189934,"i":1732319018,"ytv":"l-H4QHLC-Uc"},
-    {"r":84,"t":"Angel Bite","a":"투모로우바이투게더","te":"Angel Bite","ae":"TOMORROW X TOGETHER","al":"PERFECT STORM - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/a7/8b/7c/a78b7c36-7152-5541-6f0f-5f3182eb7bc1/823375408819_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/2e/e6/ed/2ee6ede8-1fc5-5c53-2354-11344297c712/mzaf_12862289294890988682.plus.aac.p.m4a","ms":153000,"i":6815062086,"ytv":"5JkTq9rOYI8"},
-    {"r":85,"t":"Lemon Tang","a":"하츠투하츠 (Hearts2Hearts)","te":"Lemon Tang","ae":"Hearts2Hearts","al":"Lemon Tang - The 2nd Mini Album - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/00/a4/c1/00a4c1fb-c2c9-83c9-af2e-44cb5da80bc4/888735956140.png/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/7a/99/ec/7a99ecd2-8fe4-4e12-0445-d958e5db4f4a/mzaf_3294454926369549404.plus.aac.p.m4a","ms":163000,"i":6779521286,"ytv":"BEPSc8q6Bd8"},
-    {"r":86,"t":"Star Trace","a":"PLAVE","te":"Star Trace","ae":"PLAVE","al":"HYPERDRIVE - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/c7/cc/15/c7cc1534-12d9-d560-e469-b79c12024c76/8800388639999_cover.png/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/af/07/73/af077308-f5f5-01c0-4be9-a0434e4bf1ea/mzaf_8840133973617771352.plus.aac.p.m4a","ms":179000,"i":6818034178,"ytv":"LDXdK6K3IO8"},
-    {"r":87,"t":"Dear my crazy soulmate","a":"아이유","te":"Dear my crazy soulmate","ae":"IU","al":"Unknown Planet - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/0f/42/d4/0f42d4ec-e05e-afa2-225a-fa27bb65127b/cover_KM0025182_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/3d/4c/fe/3d4cfe0d-a77d-8675-28c3-e5f648e36e1d/mzaf_16566824249976672116.plus.aac.p.m4a","ms":156000,"i":6808583619,"ytv":"IHIt9S2DWcQ"},
-    {"r":88,"t":"CRASH","a":"ALLDAY PROJECT","te":"CRASH","ae":"ALLDAY PROJECT","al":"CRASH - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/d9/2d/00/d92d00ef-252d-2c80-546f-fabe48bc051d/8800388635953.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/57/a8/87/57a8872c-b5bc-0322-1610-fa9e6b308cce/mzaf_1231466679545322189.plus.aac.p.m4a","ms":172979,"i":6812155967,"ytv":"Cxa2pWMKI-w"},
-    {"r":89,"t":"순간을 영원처럼","a":"임영웅","te":"Eternal Moment","ae":"Lim Young Woong","al":"IM HERO 2","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/81/61/8c/81618cf3-4e1e-f562-a4e5-50d48ddc5426/cover_KM0023376_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a5/e8/33/a5e8336c-ce94-eb32-d2a8-de4d82cbf804/mzaf_7879649634922765705.plus.aac.p.m4a","ms":208000,"i":1836064683,"ytv":"AmaYHBbQl8w"},
-    {"r":90,"t":"Welcome to the Show","a":"데이식스 (DAY6)","te":"Welcome to the Show","ae":"DAY6","al":"Fourever","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/9e/e8/6e/9ee86ed8-4dcf-ac99-e49a-95fb2151b4ac/8809928951515_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/e2/d9/4b/e2d94b91-40b9-d593-763b-865408a1a8a2/mzaf_5679442959121899331.plus.aac.p.m4a","ms":217068,"i":1732319011,"ytv":"ViDjwX-yfgc"},
-    {"r":91,"t":"입춘","a":"한로로","te":"Let Me Love My Youth","ae":"HANRORO","al":"Let Me Love My Youth - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/94/a7/8a/94a78a28-89b4-750a-7b05-48671002814b/8809851794067.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/ce/33/d3/ce33d392-1bdd-44a9-6cda-535b12024b45/mzaf_16302264396134723358.plus.aac.p.m4a","ms":248408,"i":1613687889,"ytv":"I0Hu7PRF4j0"},
-    {"r":92,"t":"오늘만 I LOVE YOU","a":"BOYNEXTDOOR","te":"IF I SAY, I LOVE YOU","ae":"BOYNEXTDOOR","al":"IF I SAY, I LOVE YOU - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/8c/03/16/8c03163b-065d-5f3c-ba55-73c4603a3c05/198704289064_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b0/29/da/b029da0d-f3cd-231a-dabc-0704776df26f/mzaf_4183191705776683622.plus.aac.p.m4a","ms":161693,"i":1785637238,"ytv":"XVrO_3lnbig"},
-    {"r":93,"t":"like JENNIE","a":"제니 (JENNIE)","te":"like JENNIE","ae":"JENNIE","al":"Ruby","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/97/4d/0e/974d0ed9-0c7b-59da-da0f-7a22ebfc1479/196872953367.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/42/dc/06/42dc069a-1683-2d2b-6442-b3655f2b2a97/mzaf_15363406353889961611.plus.aac.p.m4a","ms":123518,"i":1800281048,"ytv":"HMQlkbXjSTM"},
-    {"r":94,"t":"Pop Off Pop Off","a":"키키 (KiiiKiii)","te":"Pop Off Pop Off","ae":"KiiiKiii","al":"WhyKiiiKiii - EP","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/07/82/06/078206df-b63f-d1e6-4c62-d56e69949b30/885288015478.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b0/d2/0f/b0d20fdb-b402-cd95-48a2-3a7bd9cada41/mzaf_11607706321025427027.plus.aac.p.m4a","ms":141285,"i":6796609794,"ytv":"QbsbqekMkCU"},
-    {"r":95,"t":"Golden","a":"HUNTR/X, EJAE, AUDREY NUNA, REI AMI, KPop Demon Hunters Cast","te":"Golden","ae":"HUNTR/X, EJAE, AUDREY NUNA, REI AMI & KPop Demon Hunters Cast","al":"KPop Demon Hunters (Soundtrack from the Netflix Film)","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e1/15/42/e1154273-8ecd-5702-e6e6-597f28001681/25UMGIM82363.rgb.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/4a/9d/a1/4a9da1c4-096f-8f45-4a3b-c883c45ca451/mzaf_3059921854949935161.plus.aac.p.m4a","ms":194608,"i":1820264150,"ytv":"9_bTl2vvYQg"},
-    {"r":96,"t":"APT.","a":"로제 (ROSÉ), Bruno Mars","te":"APT.","ae":"ROSÉ & Bruno Mars","al":"APT. - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/2d/1a/7d/2d1a7d91-587e-0ceb-d434-327bd66d9e86/075679628312.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/7a/15/38/7a1538f3-f41a-a2eb-0f24-8eb6712ee043/mzaf_7740628412097685267.plus.aac.p.m4a","ms":169917,"i":1773452221,"ytv":"DiTd771WumE"},
-    {"r":97,"t":"Die With A Smile","a":"Lady Gaga, Bruno Mars","te":"Die With A Smile","ae":"Lady Gaga & Bruno Mars","al":"Die With A Smile - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/11/ae/f2/11aef294-f57c-bab9-c9fc-529162984e62/24UMGIM85348.rgb.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/07/6a/99/076a99ed-b946-431b-6f1f-54fa187ca5bd/mzaf_8102882277995122875.plus.aac.p.m4a","ms":251668,"i":1762656732,"ytv":"DlFXDl_ROAM"},
-    {"r":98,"t":"Skibidi","a":"소녀시대-효리수 (Girls' Generation-HRS)","te":"Skibidi","ae":"Girls' Generation-HRS","al":"Skibidi - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/2a/a8/2b/2aa82b6e-1378-a90f-5281-90c4d642c33b/Untitled.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/ea/46/e4/ea46e444-3743-4329-ab35-8b27061d2a57/mzaf_4235086173628504478.plus.aac.p.m4a","ms":166000,"i":6803731729,"ytv":"qxxOgqxosds"},
-    {"r":99,"t":"부디 행복해질 것","a":"임영웅","te":"Please Be Happy","ae":"Lim Young Woong","al":"IM HERO 10","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/5d/dd/59/5ddd5939-3b3d-7c3b-3a05-671cc22f8969/8804775412349.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/1a/66/fe/1a66fe0f-414a-9958-fe51-759ce73fc7c9/mzaf_16411509984649719014.plus.aac.p.m4a","ms":269707,"i":6806907320,"ytv":"PEpWLTge234"},
-    {"r":100,"t":"눈사람","a":"정승환","te":"The Snowman","ae":"Jung Seung Hwan","al":"The Snowman - Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/96/0b/aa/960baa7d-6de5-218a-8eaf-ec2b53929350/80988378.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/7a/79/ff/7a79ff33-77a9-2bb9-9104-0f28c0867743/mzaf_17007725137670151512.plus.aac.p.m4a","ms":236071,"i":1345295576,"ytv":"5USBozeR4eg"}
-  ];
+  let CHART_DATE = '2027.01.01';
+  const MELON_TOP100 = [{"r":1,"id":"602290711","t":"꿈꾸던 어른이 되었나요?","a":"머무르","te":"The Adult I Dreamed Of","ae":"MEOMURU","al":"꿈꾸던 어른이 되었나요?","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/04/26/86/04268661-4972-f0fa-5699-7ce96d9a4e6b/8800362305407.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/3f/98/25/3f982516-5f71-4f58-0a45-102cc66eb8d5/mzaf_4446296067007513752.plus.aac.p.m4a","ms":207429,"i":6781521710,"ytv":"JJx_WQXOeK0"},{"r":2,"id":"4277838","t":"연애의 조건 (Love Options)","a":"베스티","te":"Love Options","ae":"BESTie","al":"연애의 조건","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/4d/13/28/4d13284d-589d-1692-13c4-2c6a5aa59039/KM0002852-_-0728.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/93/83/0c/93830c68-4988-dfe9-5781-302b891b3a6a/mzaf_16654455374543688409.plus.aac.p.m4a","ms":192070,"i":903770033,"ytv":"VZvXcMXaEFQ"},{"r":3,"id":"603709840","t":"체포하겠어","a":"아일릿(ILLIT)","te":"You’re Under Arrest","ae":"ILLIT","al":"BREAK EVEN","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b9/40/bf/b940bf84-9f10-15e6-423f-3cdca2bbdd21/823375411949_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/99/99/7a/99997a0f-d9eb-bfd4-32fc-1e71cce95c43/mzaf_3667811440805358624.plus.aac.p.m4a","ms":181912,"i":6818511627,"ytv":"qsqvJpOgrWw"},{"r":4,"id":"603382333","t":"NEON","a":"A2O","te":"NEON","ae":"A2O & A2O LITE","al":"NEON","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/47/9c/af/479caf36-9941-3b8e-51f5-98e761463502/888272190403_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/40/43/b8/4043b833-ec96-7807-fd8c-f74a62e777f3/mzaf_2462934578689260207.plus.aac.p.m4a","ms":208000,"i":6820428730,"ytv":"rlYOsUfpi3M"},{"r":5,"id":"603712834","t":"With","a":"RESCENE (리센느)","te":"With","ae":"RESCENE","al":"PULSE","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b3/df/b7/b3dfb7ba-715f-1f5a-5528-eb82acd5225a/888272191394_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/36/b8/dd/36b8ddfa-df14-c318-e9af-b8e2534f5f67/mzaf_10319426178530159836.plus.aac.p.m4a","ms":191000,"i":6828335406,"ytv":"rodFpxo7wkE"},{"r":6,"id":"36985781","t":"생각을 멈추다 보면","a":"최유리","te":"When I stop thinking","ae":"Choi Yu Ree","al":"생각을 멈추다 보면","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/32/97/bc/3297bccf-d292-f9de-04ef-58d346cde6cf/191953315522.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/a0/bc/bb/a0bcbb06-2d6a-4df1-e74f-656a649e9808/mzaf_14842535349142322389.plus.aac.p.m4a","ms":196093,"i":1717383449,"ytv":"jWYFI10cZfw"},{"r":7,"id":"37928381","t":"LOVE ATTACK","a":"RESCENE (리센느)","te":"LOVE ATTACK","ae":"RESCENE","al":"SCENEDROME","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/43/0b/4c/430b4c8e-3cb8-da27-648f-435ec3b391a6/8804775334160.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/6a/c5/ec/6ac5ecf5-6e26-e551-0b1d-d9f2fcb253a2/mzaf_18228858557779313654.plus.aac.p.m4a","ms":181560,"i":1764485170,"ytv":"1uDzUPzS2w8"},{"r":8,"id":"602862199","t":"퇴사할게여 (Narr. 기안84)","a":"소연 (SOYEON)","te":"I’m gonna TOESA (feat. Kian84)","ae":"SOYEON","al":"끝내주는 인생","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/ea/cf/ad/eacfadf8-14ab-07e4-d69b-b4c0c3897235/8804775411847.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/15/e1/18/15e11823-2c71-072f-2b85-9019ea993dae/mzaf_16783251520605585580.plus.aac.p.m4a","ms":211575,"i":6804744599,"ytv":"nxdxwZztGj0"},{"r":9,"id":"604409156","t":"별이 떨어지네","a":"민희","al":"천천히 강렬하게 (Soundtrack from Netflix Series)","ar":"https://cdnimg.melon.co.kr/cm2/album/images/159/48/943/15948943_20261222112258_500.jpg?YUV444/melon/resize/120","p":"","ms":0},{"r":10,"id":"604165914","t":"Love is Blind (Feat. Jung Kook of BTS)","a":"코드 쿤스트 (CODE KUNST)","te":"Love is Blind","ae":"CODE KUNST & Jung Kook","al":"Prankstar","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/5b/7d/f8/5b7df8d8-091e-748c-f992-5994f9650738/FrontCoverImage_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/bf/20/34/bf203453-07b0-3599-c453-45800cc6b8db/mzaf_12826685518643516091.plus.aac.p.m4a","ms":198000,"i":6841269754,"ytv":"12s3TIigzeI"},{"r":11,"id":"602024048","t":"갑자기","a":"아이오아이 (I.O.I)","te":"Suddenly","ae":"I.O.I","al":"I.O.I 3rd MINI ALBUM [I.O.I : LOOP]","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/4e/f0/d9/4ef0d927-e14f-49c7-b273-e92ed3ce354b/888272181623_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/2f/f9/b5/2ff9b590-9405-acb8-4596-f77e680ecc4f/mzaf_4211101374025559833.plus.aac.p.m4a","ms":195000,"i":6769328214,"ytv":"R5By6ms2a3Y"},{"r":12,"id":"36397952","t":"Drowning","a":"WOODZ","te":"Drowning","ae":"WOODZ","al":"OO-LI","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/07/91/0d/07910df6-5ab5-0867-3be5-900cf9d11018/cover_KM0016894_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a4/c5/cd/a4c5cd9d-656f-3da4-bcd7-09dc0d85dedd/mzaf_13926981520489315547.plus.aac.p.m4a","ms":244987,"i":1683448656,"ytv":"NbKH4iZqq1Y"},{"r":13,"id":"603712835","t":"백화요란 (Inside Out)","a":"RESCENE (리센느)","te":"Inside Out","ae":"RESCENE","al":"PULSE","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b3/df/b7/b3dfb7ba-715f-1f5a-5528-eb82acd5225a/888272191394_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/c8/88/c4/c888c485-2050-445a-24c5-4a5faa054711/mzaf_7710752617510073144.plus.aac.p.m4a","ms":211000,"i":6828335411,"ytv":"nrBsmCzbE0U"},{"r":14,"id":"601807965","t":"REDRED","a":"CORTIS (코르티스)","te":"REDRED","ae":"CORTIS","al":"GREENGREEN","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/9b/5f/47/9b5f4711-dc78-2dea-6721-d06709ea5121/198704992810_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b9/a9/23/b9a92352-f4a2-fd4e-c2de-4985bc38133c/mzaf_7598194542973128311.plus.aac.p.m4a","ms":163002,"i":1887671067,"ytv":"5sOgJQ3N03Q"},{"r":15,"id":"39231685","t":"Deja Vu","a":"RESCENE (리센느)","te":"Deja Vu","ae":"RESCENE","al":"Dearest","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e3/4e/e4/e34ee4d9-47a3-8b51-b6cc-4d991508f0b5/cover_KM0023041_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/08/47/ac/0847ac83-1c65-e840-bf12-f6530c2da6e8/mzaf_4114291550689561164.plus.aac.p.m4a","ms":184000,"i":1822439986,"ytv":"_1juftZumOQ"},{"r":16,"id":"602322595","t":"BAD","a":"ATEEZ(에이티즈)","te":"BAD","ae":"ATEEZ","al":"GOLDEN HOUR : Part.5","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/15/5e/a0/155ea070-3f0d-84ae-7883-128ecd9ed5bf/196874257944.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/ed/1e/3e/ed1e3e69-c85a-eeda-fb06-bc0146d71aad/mzaf_15637797788600386546.plus.aac.p.m4a","ms":156035,"i":6770401926,"ytv":"3F9jlnANW08"},{"r":17,"id":"602377105","t":"만찬가","a":"태연 (TAEYEON)","te":"Bansanka","ae":"TAEYEON","al":"J-POP REMAKE Vol.1","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/fb/64/dc/fb64dc58-5e47-9e5d-a695-baa40839c6f2/cover_KM0024853_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b7/2f/78/b72f7800-3f22-b379-08c9-745ef4582b52/mzaf_1753256199352688143.plus.aac.p.m4a","ms":219000,"i":6783734896,"ytv":"UOKLtaE2U90"},{"r":18,"id":"603448999","t":"Looks Can Kill","a":"IVE (아이브)","te":"Looks Can Kill","ae":"IVE","al":"Looks Can Kill","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/01/2f/77/012f77a7-f38e-6799-5e8b-16d0756df44d/885288585919.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b0/cf/66/b0cf663c-2092-6695-d89d-c42f5ef5b691/mzaf_283039607585779770.plus.aac.p.m4a","ms":195560,"i":6822369089},{"r":19,"id":"602450078","t":"Pretty Girl","a":"RESCENE (리센느)","te":"Pretty Girl","ae":"RESCENE","al":"Pretty Girl - Special Single","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/44/70/65/44706599-2480-efab-7cfe-564b5e254b25/888272184075_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/e4/df/9e/e4df9e2a-0671-503e-2e6e-107b424b78d5/mzaf_52784464605337022.plus.aac.p.m4a","ms":210000,"i":6786111946,"ytv":"YVjcmz9sBIs"},{"r":20,"id":"601983813","t":"외사랑 (feat. 최유리)","a":"진영 (GOT7)","te":"One-sided love (feat. Choi Yu Ree)","ae":"Jinyoung","al":"Said & Done","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/47/15/30/47153017-00a5-5979-0f4a-9d69c1f77514/cover_KM0024614_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/aa/30/fd/aa30fd3f-5d9f-b0c2-7434-d624eec1786e/mzaf_4718711894853024301.plus.aac.p.m4a","ms":196000,"i":6766741789,"ytv":"v8mCh6TZfEU"},{"r":21,"id":"4446485","t":"너의 모든 순간","a":"성시경","te":"Every moment of you","ae":"Sung Si Kyung","al":"별에서 온 그대 OST Part.7","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/47/ae/64/47ae647e-5628-8e5b-59a2-bd6a94748439/ticket.dcymrccv.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/70/f0/29/70f02974-6933-d923-a598-b04830f6ab92/mzaf_2030237428571393423.plus.aac.p.m4a","ms":243436,"i":1859791980,"ytv":"OdFVPP_Rcos"},{"r":22,"id":"601879407","t":"Heavy Serenade","a":"NMIXX","te":"Heavy Serenade","ae":"NMIXX","al":"Heavy Serenade","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/d4/4b/ad/d44bad0b-9d7b-f68c-f6d7-3eca7036036d/8809928958262_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/06/56/9a/06569a82-fced-ad65-039c-ebc578a8b826/mzaf_12828197655391223632.plus.aac.p.m4a","ms":180000,"i":1892154309,"ytv":"hGqYdubpcCM"},{"r":23,"id":"32061975","t":"어떻게 이별까지 사랑하겠어, 널 사랑하는 거지","a":"AKMU (악뮤)","te":"How can I love the heartbreak, you're the one I love","ae":"AKMU","al":"항해","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/e4/a2/80/e4a28015-490b-255a-ff26-aadd6257cfa1/AKMU_DS.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/14/16/55/1416558a-2bc2-a6a3-6943-cbb7bb61709d/mzaf_5601978480163855394.plus.aac.p.m4a","ms":290096,"i":1480802550,"ytv":"KczYjTVrK_o"},{"r":24,"id":"600287375","t":"Good Goodbye","a":"화사 (HWASA)","te":"Good Goodbye","ae":"HWASA","al":"Good Goodbye","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/7c/bd/f4/7cbdf4a9-50e6-ec52-7e54-644c80e6b86d/cover_KM0023526_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b5/9d/98/b59d98fd-da28-fc3b-fac0-6597a4d38b36/mzaf_15044846596962205173.plus.aac.p.m4a","ms":223000,"i":1843518968,"ytv":"QxGt54-oh1A"},{"r":25,"id":"601899271","t":"It′s Me","a":"아일릿(ILLIT)","te":"It's Me","ae":"ILLIT","al":"MAMIHLAPINATAPAI","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/db/56/04/db5604ab-c7f4-b982-8c76-98ee766ac294/823375069195_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/08/ae/11/08ae11aa-40b1-231d-4013-12ca6de70701/mzaf_12606446026212796138.plus.aac.p.m4a","ms":138284,"i":1887194026,"ytv":"XDzGoMtSqZA"},{"r":26,"id":"4352438","t":"첫 눈","a":"EXO","te":"The First Snow","ae":"EXO","al":"겨울 스페셜 앨범 '12월의 기적 (Miracles In December)'","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/ae/ae/5b/aeae5b60-57e1-a742-084c-06e4fcbc6707/asset.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/8d/87/85/8d878519-8c46-d57a-1c30-963cc793f521/mzaf_8217416531806585831.plus.aac.p.m4a","ms":207740,"i":854908536,"ytv":"h0b4nw7NDhA"},{"r":27,"id":"604028779","t":"기립 (GiiiRIP)","a":"BIGBANG (빅뱅)","te":"GiiiRIP","ae":"BIGBANG","al":"기립 (GiiiRIP)","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/13/29/40/132940f6-6b2d-7625-46be-2f22590c0bb3/8809519881573_cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b3/0a/e9/b30ae913-c187-b3d5-1f02-dc75bbc480bc/mzaf_4862604686871919170.plus.aac.p.m4a","ms":164145,"i":6834436963,"ytv":"IQI2qaqHFlg"},{"r":28,"id":"603538665","t":"삐그덕 (Feat. 아이유)","a":"Crush","te":"seesaw (feat. IU)","ae":"Crush","al":"삐그덕 (Feat. 아이유)","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/88/be/eb/88beebd5-76f0-1845-91ad-6f80764488af/191953587608.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/1e/b6/5d/1eb65db9-636a-2b34-7fb5-f376a854dd5b/mzaf_2150011820532314359.plus.aac.p.m4a","ms":181000,"i":6822679368,"ytv":"bB8rDZPNjyI"},{"r":29,"id":"38104031","t":"내게 사랑이 뭐냐고 물어본다면","a":"로이킴","te":"If You Ask Me What Love Is","ae":"Roy Kim","al":"내게 사랑이 뭐냐고 물어본다면","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b5/f7/17/b5f7170a-c9fa-35e3-d2a0-94e4cdeb145e/888272141344_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/c5/24/fb/c524fbf4-99e3-a212-4ab3-88857dbf0fbc/mzaf_2812632802179601372.plus.aac.p.m4a","ms":223040,"i":1773218828,"ytv":"ZcHRydIz0eM"},{"r":30,"id":"36730261","t":"사랑하게 될 거야","a":"한로로","te":"Landing in Love","ae":"HANRORO","al":"이상비행","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/c2/ef/87/c2ef8779-f3bb-5a1c-ef6f-c27185e62446/8809936067307.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/1d/14/b0/1d14b0a6-773d-7a46-fc1e-cd9855da0029/mzaf_18331909942495617093.plus.aac.p.m4a","ms":165000,"i":1703196825,"ytv":"Snyan1_jGWc"},{"r":31,"id":"34360855","t":"눈이 오잖아(Feat.헤이즈)","a":"이무진","te":"When it snows (feat. HEIZE)","ae":"LEE Mujin","al":"눈이 오잖아(Feat.헤이즈)","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/26/2d/da/262ddac9-329d-fb00-8e3f-1d6f2d3219e5/cover_KM0014407_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/32/ff/ba/32ffba17-e7db-6c05-026b-80382b4f80f2/mzaf_7677612160054036000.plus.aac.p.m4a","ms":232027,"i":1598537212,"ytv":"Q8a1Im3LIQo"},{"r":32,"id":"601719416","t":"기쁨, 슬픔, 아름다운 마음","a":"AKMU (악뮤)","te":"Joy, Sorrow, A Beautiful Heart","ae":"AKMU","al":"개화","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/43/aa/35/43aa3529-1776-70fb-fe49-2bb59a7680f2/8800367489775_cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/db/13/f4/db13f4e6-81ca-0d40-ee89-047c46d7744b/mzaf_13722675252766050209.plus.aac.p.m4a","ms":276920,"i":1887773339,"ytv":"eNiPuDEUQpQ"},{"r":33,"id":"38733032","t":"어제보다 슬픈 오늘","a":"우디 (Woody)","te":"Sadder Than Yesterday","ae":"Woody","al":"어제보다 슬픈 오늘","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/fc/c7/95/fcc79507-2b0b-095d-d047-6e02b65915bf/cover_KM0021961_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/84/16/c2/8416c2ff-f275-b0c1-ce7e-ebd6bd94826a/mzaf_10168226865120941574.plus.aac.p.m4a","ms":236240,"i":1805510091,"ytv":"29lj9jFfJvY"},{"r":34,"id":"601479669","t":"캐치 캐치","a":"YENA (최예나)","te":"Catch Catch","ae":"YENA","al":"LOVE CATCHER","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/2d/1f/99/2d1f997c-6d8b-c312-2156-c2a1ae969c03/888272177749_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/c8/d2/84/c8d28401-51c5-38f2-9755-bbf946295875/mzaf_10572907630694741693.plus.aac.p.m4a","ms":180000,"i":1882581639,"ytv":"sjtyqmA-pH4"},{"r":35,"id":"600299706","t":"타임캡슐","a":"다비치","te":"TIME CAPSULE","ae":"DAVICHI","al":"타임캡슐","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/06/36/87/06368739-9cd1-1a28-88f1-3345daabd125/8804775422720.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/14/50/ba/1450bab6-1894-ee49-105e-65f4656769b2/mzaf_6027848877454513082.plus.aac.p.m4a","ms":252000,"i":1845310197,"ytv":"aLUvL0mNQmY"},{"r":36,"id":"601332163","t":"RUDE!","a":"Hearts2Hearts (하츠투하츠)","te":"RUDE!","ae":"Hearts2Hearts","al":"RUDE!","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/78/b9/fb/78b9fb30-169a-eab0-38e9-8df725f8f2d6/888735954603.png/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/01/3c/36/013c3684-7121-8f9f-6eb5-00b610ac055c/mzaf_16203782190977593201.plus.aac.p.m4a","ms":200000,"i":1875146815,"ytv":"Q4AE3ub4nBM"},{"r":37,"id":"37473973","t":"Popcorn","a":"도경수(D.O.)","te":"Popcorn","ae":"D.O.","al":"성장 - THE 3RD MINI ALBUM","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/c8/f8/7c/c8f87c57-f335-2faa-5260-5bd6de49cc9f/191953349695.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a8/42/0a/a8420a7e-d060-f908-d15c-bb57df421108/mzaf_14221130035911804642.plus.aac.p.m4a","ms":181320,"i":1743749267,"ytv":"IhKjZk5AYRg"},{"r":38,"id":"33411344","t":"봄 내음보다 너를","a":"김나영","te":"A Letter for You","ae":"Kim Na Young","al":"봄 내음보다 너를","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/14/33/5a/14335adb-75f6-7804-ac40-3036e7171207/cover_-.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/8b/1a/ed/8b1aed96-5ac2-56f7-e54d-72e3a7190be7/mzaf_525042031790735069.plus.aac.p.m4a","ms":217293,"i":1562973799,"ytv":"D9IVOL9felk"},{"r":39,"id":"37228861","t":"천상연","a":"이창섭","te":"Heavenly fate","ae":"LEECHANGSUB","al":"천상연 (웹툰 '선녀외전' X 이창섭 (LEE CHANGSUB))","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/17/b8/d7/17b8d742-378f-9735-3e1b-d7c4ee0f1d80/X_LEE_CHANGSUB.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/52/1c/b0/521cb0e3-b417-d9f2-ed83-e2a2539d2c34/mzaf_14819611516898753188.plus.aac.p.m4a","ms":271173,"i":1731682480,"ytv":"BXzoYQ-3ETs"},{"r":40,"id":"30962526","t":"모든 날, 모든 순간 (Every day, Every Moment)","a":"폴킴","te":"Every Day, Every Moment","ae":"Paul Kim","al":"'키스 먼저 할까요?' OST Part.3","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/fb/45/a5/fb45a5f3-e172-f3c7-05df-733d16c8fc31/OST3_A_Fin.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/fd/02/65/fd026582-acff-107b-657e-725e82ade606/mzaf_13214848125267621317.plus.aac.p.m4a","ms":210493,"i":1360245440,"ytv":"A8-ENEqhQjg"},{"r":41,"id":"39504779","t":"0+0","a":"한로로","te":"0+0","ae":"HANRORO","al":"자몽살구클럽","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/c8/a4/c6/c8a4c64f-89b3-9ef2-473f-4ad423a03c5b/887928030421.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/71/54/44/715444f6-07c8-dee7-0d3d-e7ec40a6083b/mzaf_5365981198691637507.plus.aac.p.m4a","ms":192000,"i":1828393595,"ytv":"sgxwL8V39Lc"},{"r":42,"id":"36699489","t":"그대만 있다면 (여름날 우리 X 너드커넥션 (Nerd Connection))","a":"너드커넥션 (Nerd Connection)","te":"If I have you only (My love)","ae":"Nerd Connection","al":"그대만 있다면 (여름날 우리 X 너드커넥션 (Nerd Connection))","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/66/39/f0/6639f07c-9350-c249-6558-72e4c88ce7fe/cover_KM0018050_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/da/0a/2d/da0a2dd0-fa64-a33e-0fae-cf246046f02d/mzaf_6788438172202768117.plus.aac.p.m4a","ms":250573,"i":1702792482,"ytv":"IMWT6937uUs"},{"r":43,"id":"602115220","t":"LEMONADE","a":"aespa","te":"LEMONADE","ae":"aespa","al":"LEMONADE - The 2nd Album","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/95/98/a0/9598a090-7948-5bf1-a6ac-7fde80d26874/888735955211_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/29/50/39/295039aa-42fd-b70d-7bac-cf1076f26142/mzaf_4797464221093284603.plus.aac.p.m4a","ms":187000,"i":1893742010,"ytv":"LBhcqYqeu0U"},{"r":44,"id":"600243411","t":"Blue Valentine","a":"NMIXX","te":"Blue Valentine","ae":"NMIXX","al":"Blue Valentine","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/a7/5d/54/a75d54db-b997-d410-b6dd-25f7e766392a/8809928955148_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/1f/59/35/1f59352b-302e-2631-6959-5a9b44251e4e/mzaf_17173132131021232743.plus.aac.p.m4a","ms":186000,"i":1839523842,"ytv":"TLftyCObb_E"},{"r":45,"id":"38429074","t":"모르시나요(PROD.로코베리)","a":"조째즈","te":"Don't you know","ae":"ZO ZAZZ","al":"모르시나요","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/05/6a/eb/056aeb47-6b15-4cc1-d6b4-d5fe50b167c7/cover_KM0020833_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b9/0a/bc/b90abc5d-852b-1053-d417-4ab8803f6507/mzaf_14725315023659650528.plus.aac.p.m4a","ms":301653,"i":1787478137,"ytv":"304DNFmHN5U"},{"r":46,"id":"38242510","t":"HOME SWEET HOME (feat. 태양, 대성)","a":"G-DRAGON","te":"HOME SWEET HOME (feat. TAEYANG & DAESUNG)","ae":"G-DRAGON","al":"HOME SWEET HOME (feat. 태양, 대성)","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/a4/e1/84/a4e1846a-6158-6a43-30c7-0297e891905e/197342826099_cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/58/a6/39/58a63960-f6b2-0ee2-ea8a-934b616bc0f3/mzaf_6916116820022345245.plus.aac.p.m4a","ms":211331,"i":1780635199,"ytv":"kyYyXncI3jw"},{"r":47,"id":"38071559","t":"청춘만화","a":"이무진","te":"Coming Of Age Story","ae":"LEE Mujin","al":"만화 (滿花)","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/ac/d1/46/acd14621-b7e3-42fe-29e9-8f7a80f700c7/8804775389948_cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/43/d5/b5/43d5b59d-b348-4d5a-1429-5eefae4dbd44/mzaf_2413859798819765066.plus.aac.p.m4a","ms":275173,"i":1786303336,"ytv":"PBp8c0qCKno"},{"r":48,"id":"31927275","t":"한 페이지가 될 수 있게","a":"DAY6 (데이식스)","te":"Time of Our Life","ae":"DAY6","al":"The Book of Us : Gravity","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/7c/51/b4/7c51b4a5-a049-ed9c-126f-2eac310060d1/738676857337_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/d3/0a/16/d30a1693-6cfc-004d-7415-3a8a9ed0ef1d/mzaf_2368053571738456111.plus.aac.p.m4a","ms":205576,"i":1689325541,"ytv":"-9fC6oDFl5k"},{"r":49,"id":"33241003","t":"그대 작은 나의 세상이 되어","a":"카더가든","te":"My whole world","ae":"Car, the garden","al":"부재","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music123/v4/a1/f1/d9/a1f1d9ed-4367-b40e-42ac-27992280a208/Car_the_garden.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/9e/4d/6b/9e4d6b40-5292-f125-f642-3e5fc8651608/mzaf_9967257224324163247.plus.aac.p.m4a","ms":205827,"i":1661608702,"ytv":"jCKcEoZrlJQ"},{"r":50,"id":"37390939","t":"소나기","a":"이클립스 (ECLIPSE)","te":"Sudden Shower","ae":"ECLIPSE","al":"선재 업고 튀어 OST Part 1","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/41/84/09/418409b3-7485-6cc0-9533-584fb0eecfaf/888272132571_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/c1/7d/0e/c17d0eed-ff18-f551-46fc-5218bb7d390a/mzaf_16979871769398553272.plus.aac.p.m4a","ms":233699,"i":1739750624,"ytv":"ESWcsKySnNs"},{"r":51,"id":"601719413","t":"소문의 낙원","a":"AKMU (악뮤)","te":"Paradise of Rumors","ae":"AKMU","al":"개화","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/43/aa/35/43aa3529-1776-70fb-fe49-2bb59a7680f2/8800367489775_cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/d2/62/19/d26219c9-2b17-7002-0ee7-caf804dbac64/mzaf_9289696188997959827.plus.aac.p.m4a","ms":218480,"i":1887773335,"ytv":"6Xa1VDLACPo"},{"r":52,"id":"39307948","t":"멸종위기사랑","a":"이찬혁","te":"Endangered Love","ae":"LEE CHANHYUK","al":"EROS","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/cd/70/83/cd708321-2be1-ffa8-67db-a40d473e9557/8809519880798_cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/2b/4e/03/2b4e03ec-1dc4-8590-a3ad-b8a1d74d94dd/mzaf_3347605071556703632.plus.aac.p.m4a","ms":220203,"i":1825027874,"ytv":"bLahVNBGdLQ"},{"r":53,"id":"31666417","t":"주저하는 연인들을 위해","a":"잔나비","te":"For Lovers Who Hesitate","ae":"JANNABI","al":"전설","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/fc/a9/b2/fca9b2d4-b1ed-92e8-2e5f-1838d77cbce7/cover-_NEW.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b1/a4/0a/b1a40a3e-65ca-f51b-3bb9-12145d970895/mzaf_509885747699732949.plus.aac.p.m4a","ms":265000,"i":1456103133,"ytv":"t8P-zdkoeJA"},{"r":54,"id":"38300904","t":"toxic till the end","a":"로제 (ROSÉ)","te":"toxic till the end","ae":"ROSÉ","al":"rosie","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/2d/14/66/2d14661b-345b-d0f3-4e86-56ef626e68aa/075679629203.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/45/15/49/451549d8-ddd7-dad4-0f3d-588a0c9d1b98/mzaf_17766988925119316702.plus.aac.p.m4a","ms":156686,"i":1771105929,"ytv":"f73laCUMUW0"},{"r":55,"id":"38626852","t":"너에게 닿기를","a":"10CM","te":"To Reach You","ae":"10CM","al":"너에게 닿기를","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b1/d6/d1/b1d6d19a-ff6b-8045-1c8b-4134d3431003/cover_KM0021356_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/99/2a/ec/992aec68-292c-6559-271b-403f53ab3f62/mzaf_1920562236873396478.plus.aac.p.m4a","ms":158680,"i":1800086189,"ytv":"RZMp2kQObCs"},{"r":56,"id":"601719493","t":"Runaway","a":"RESCENE (리센느)","te":"Runaway","ae":"RESCENE","al":"Runaway","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/6c/94/62/6c946232-183b-9e28-01c8-d630b41ca3a8/888272179019_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/8c/b8/2b/8cb82b16-a181-a4a6-c745-7187bcf20b64/mzaf_2745322250276907813.plus.aac.p.m4a","ms":182000,"i":1889474652,"ytv":"op05giODUE0"},{"r":57,"id":"38123338","t":"나는 반딧불","a":"황가람","te":"I'm Firefly","ae":"Hwang Karam","al":"나는 반딧불","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e6/1c/6d/e61c6d78-daa6-e319-78ae-660c4caee9df/cover_KM0020476_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/68/5e/28/685e283d-59cf-0d5b-deec-a8fad9dec25f/mzaf_3645653479767884618.plus.aac.p.m4a","ms":215433,"i":1773943442,"ytv":"9XFGRri2ivs"},{"r":58,"id":"601013499","t":"404 (New Era)","a":"KiiiKiii (키키)","te":"404 (New Era)","ae":"KiiiKiii","al":"Delulu Pack","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/1c/b4/81/1cb481b3-9b5b-83bf-e047-41e3089b0653/199806885123.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/ef/d8/84/efd884da-ffb3-dff0-1c53-05ee61d7baa1/mzaf_9160660066743675925.plus.aac.p.m4a","ms":179587,"i":1866860733,"ytv":"MUny_GDYIDM"},{"r":59,"id":"36382580","t":"헤어지자 말해요","a":"박재정","te":"Let's Say Goodbye","ae":"Parc Jae Jung","al":"1집 Alone","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/34/25/95/342595be-cacf-4fce-490d-caf04297d536/5054197658457.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/80/8d/16/808d1670-450f-17d0-42db-de6164fb3bf6/mzaf_12895476320204007435.plus.aac.p.m4a","ms":243853,"i":1683043399,"ytv":"AMg1locCoN0"},{"r":60,"id":"30877002","t":"눈사람","a":"정승환","te":"The Snowman","ae":"Jung Seung Hwan","al":"그리고 봄","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/96/0b/aa/960baa7d-6de5-218a-8eaf-ec2b53929350/80988378.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/7a/79/ff/7a79ff33-77a9-2bb9-9104-0f28c0867743/mzaf_17007725137670151512.plus.aac.p.m4a","ms":236071,"i":1345295576,"ytv":"5USBozeR4eg"},{"r":61,"id":"601237102","t":"BANG BANG","a":"IVE (아이브)","te":"BANG BANG","ae":"IVE","al":"REVIVE+","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/cd/8b/c2/cd8bc294-4ff3-d952-1bc1-4fb03ed9c4bc/199806248171.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/52/f2/e3/52f2e3c3-4193-9276-61b2-4d41dafca603/mzaf_16657816216153694111.plus.aac.p.m4a","ms":178046,"i":1872628039,"ytv":"TfAiFxoXVlE"},{"r":62,"id":"34657844","t":"사랑인가 봐","a":"멜로망스","te":"Love, Maybe","ae":"MeloMance","al":"사랑인가 봐 (사내맞선 OST 스페셜 트랙)","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/50/f0/fc/50f0fcea-7360-47c0-37d6-4440e97e2862/cover_KM0014772_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/41/10/ee/4110ee0c-7e0b-b0c7-e6b3-1d5288dc377f/mzaf_1679421330560011573.plus.aac.p.m4a","ms":185000,"i":1609910933,"ytv":"0e7uplpFJdE"},{"r":63,"id":"37323944","t":"HAPPY","a":"DAY6 (데이식스)","te":"HAPPY","ae":"DAY6","al":"Fourever","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/9e/e8/6e/9ee86ed8-4dcf-ac99-e49a-95fb2151b4ac/8809928951515_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/83/3e/6b/833e6baa-3767-5f1d-e651-8b27fc4c9a25/mzaf_6192446484966640638.plus.aac.p.m4a","ms":189934,"i":1732319018,"ytv":"l-H4QHLC-Uc"},{"r":64,"id":"34061322","t":"사랑은 늘 도망가","a":"임영웅","te":"Love Always Run Away","ae":"Lim Young Woong","al":"신사와 아가씨 OST Part.2","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/fa/64/36/fa64368b-7f42-f708-d7bb-62bed44510e5/191953142210.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/ae/90/84/ae908405-9d12-f14e-9a04-915a9598042c/mzaf_9716171885961585856.plus.aac.p.m4a","ms":242760,"i":1589204991,"ytv":"Jr_2uyCJVUc"},{"r":65,"id":"37145732","t":"Love wins all","a":"아이유","te":"Love wins all","ae":"IU","al":"The Winning","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/e3/56/1e/e3561eb5-de12-790d-569b-53fa22e6b491/cover_KM0019422_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/94/79/f5/9479f56a-ac54-6449-3603-0645090bb3c1/mzaf_7391528050042328078.plus.aac.p.m4a","ms":271080,"i":1726888402,"ytv":"Wu5FY8J6P8Q"},{"r":66,"id":"37375706","t":"청혼하지 않을 이유를 못 찾았어","a":"이무진","te":"Propose","ae":"LEE Mujin","al":"청혼하지 않을 이유를 못 찾았어","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/d9/db/dc/d9dbdc94-0acd-4c70-da78-33d2d15fa1e2/8804775349263_cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a5/56/69/a5566957-2623-ff57-7bc0-110424180692/mzaf_6493109794679857051.plus.aac.p.m4a","ms":262920,"i":1786322516,"ytv":"zdvCLe5fvDc"},{"r":67,"id":"37140709","t":"첫 만남은 계획대로 되지 않아","a":"TWS (투어스)","te":"plot twist","ae":"TWS","al":"Sparkling Blue","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/17/bb/d4/17bbd45f-fee7-a9dd-ff01-e7b174cc1462/196922759543_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/ac/8d/97/ac8d9717-2bbf-b1bf-b2e9-476feea6a480/mzaf_11615065500455071115.plus.aac.p.m4a","ms":152400,"i":1723932648,"ytv":"bKeU99EygzY"},{"r":68,"id":"602839323","t":"BiiiG","a":"BIGBANG (빅뱅)","te":"BiiiG","ae":"BIGBANG","al":"BiiiG","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/c5/d9/3a/c5d93ab5-12ac-3800-c13d-e57b819b6d89/8809519881443_cover.png/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/c6/43/7a/c6437aca-0aaa-516f-ce28-e588cb0c5c45/mzaf_1050702449403311044.plus.aac.p.m4a","ms":164208,"i":6801365250,"ytv":"ZBFzUSdS2nI"},{"r":69,"id":"38123332","t":"Whiplash","a":"aespa","te":"Whiplash","ae":"aespa","al":"Whiplash - The 5th Mini Album","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/d5/c1/f5/d5c1f505-f588-775f-df05-c672a8ec22e9/888735949562_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/7d/1b/a1/7d1ba15e-19fb-0411-e503-61e4379abd10/mzaf_16342830676435185944.plus.aac.p.m4a","ms":183227,"i":1772214981,"ytv":"7Eo-TAWu0oo"},{"r":70,"id":"30232719","t":"예뻤어","a":"DAY6 (데이식스)","te":"예뻤어","ae":"DAY6","al":"Every DAY6 February","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/fb/95/4d/fb954d1a-e1fa-c644-49f7-80daed95aebf/6942248337217.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview126/v4/a7/39/5b/a7395b62-9095-5c31-caa7-3fb8ac9bfc26/mzaf_16068679700906761015.plus.aac.p.m4a","ms":283195,"i":1695484286,"ytv":"Mhyi9p7T7OM"},{"r":71,"id":"33496587","t":"다정히 내 이름을 부르면","a":"경서예지","te":"If You Lovingly Call My Name","ae":"GyeongseoYeji & 전건호","al":"다정히 내 이름을 부르면 (경서예지 x 전건호)","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/83/46/3d/83463d03-168d-516e-ed7b-c200ab99417f/cover-_-_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/2e/91/12/2e911249-458a-d4de-58bb-869cd4b79c16/mzaf_790687468891224141.plus.aac.p.m4a","ms":231339,"i":1568469129,"ytv":"z127C11tKsg"},{"r":72,"id":"602939768","t":"노스탈지아","a":"BIG Naughty (서동현)","te":"Nostalgia","ae":"BIG Naughty","al":"노스탈지아","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/d9/e1/62/d9e162a7-7125-6cd0-2df5-a4a3c909c285/cover_KM0025140_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/39/c5/23/39c52319-a5cb-6bfd-7c36-10e1126f837d/mzaf_7750304000988123399.plus.aac.p.m4a","ms":195000,"i":6805367598,"ytv":"EIc13cn7tWo"},{"r":73,"id":"37323943","t":"Welcome to the Show","a":"DAY6 (데이식스)","te":"Welcome to the Show","ae":"DAY6","al":"Fourever","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/9e/e8/6e/9ee86ed8-4dcf-ac99-e49a-95fb2151b4ac/8809928951515_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/e2/d9/4b/e2d94b91-40b9-d593-763b-865408a1a8a2/mzaf_5679442959121899331.plus.aac.p.m4a","ms":217068,"i":1732319011,"ytv":"ViDjwX-yfgc"},{"r":74,"id":"39298775","t":"뛰어(JUMP)","a":"BLACKPINK","te":"JUMP","ae":"BLACKPINK","al":"뛰어(JUMP)","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/ee/5e/74/ee5e747e-52e5-458c-e850-0ed3d703b184/8809519880736.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/c0/e5/22/c0e5223b-b169-bd10-5673-78a4a50ee9b1/mzaf_14292064936326881473.plus.aac.p.m4a","ms":164719,"i":1824672652,"ytv":"r6Eei81SuqE"},{"r":75,"id":"37928383","t":"Pinball","a":"RESCENE (리센느)","te":"Pinball","ae":"RESCENE","al":"SCENEDROME","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/43/0b/4c/430b4c8e-3cb8-da27-648f-435ec3b391a6/8804775334160.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/90/52/98/90529862-1dd3-ef47-80ab-dbf5fd4a893c/mzaf_16987686986345600516.plus.aac.p.m4a","ms":192973,"i":1764485172,"ytv":"oP-WPpwBz80"},{"r":76,"id":"36617841","t":"Seven (feat. Latto) - Clean Ver.","a":"정국","te":"Seven (Clean Ver.)","ae":"Jung Kook & Latto","al":"Seven (feat. Latto) - Clean Ver.","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/86/78/b4/8678b4b3-2341-7239-b6cb-bcfdaef0e4e0/196922656545_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/87/fc/7c/87fc7ced-ace9-2ec4-2e8a-c9a64c841a15/mzaf_3965990725450677139.plus.aac.p.m4a","ms":184160,"i":1709555102,"ytv":"1PkSePIyfHk"},{"r":77,"id":"39166708","t":"Golden","a":"HUNTR/X","te":"Golden","ae":"HUNTR/X, EJAE, AUDREY NUNA, REI AMI & KPop Demon Hunters Cast","al":"KPop Demon Hunters (Soundtrack from the Netflix Film)","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e1/15/42/e1154273-8ecd-5702-e6e6-597f28001681/25UMGIM82363.rgb.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/4a/9d/a1/4a9da1c4-096f-8f45-4a3b-c883c45ca451/mzaf_3059921854949935161.plus.aac.p.m4a","ms":194608,"i":1820264150,"ytv":"9_bTl2vvYQg"},{"r":78,"id":"603175883","t":"CRASH","a":"ALLDAY PROJECT","te":"CRASH","ae":"ALLDAY PROJECT","al":"CRASH","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/d9/2d/00/d92d00ef-252d-2c80-546f-fabe48bc051d/8800388635953.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/57/a8/87/57a8872c-b5bc-0322-1610-fa9e6b308cce/mzaf_1231466679545322189.plus.aac.p.m4a","ms":172979,"i":6812155967,"ytv":"Cxa2pWMKI-w"},{"r":79,"id":"30244931","t":"봄날","a":"방탄소년단","te":"Spring Day","ae":"BTS","al":"YOU NEVER WALK ALONE","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/ce/fb/eb/cefbebd4-d53b-8d6c-33cf-2ee55408bd79/8804775077494_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/ba/76/d5/ba76d586-0dac-c800-f08d-467aef7dc9c0/mzaf_12707603572181808804.plus.aac.p.m4a","ms":274097,"i":1596529381,"ytv":"ZO1xdXOXarc"},{"r":80,"id":"34753369","t":"입춘","a":"한로로","te":"Let Me Love My Youth","ae":"HANRORO","al":"입춘","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/94/a7/8a/94a78a28-89b4-750a-7b05-48671002814b/8809851794067.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/ce/33/d3/ce33d392-1bdd-44a9-6cda-535b12024b45/mzaf_16302264396134723358.plus.aac.p.m4a","ms":248408,"i":1613687889,"ytv":"I0Hu7PRF4j0"},{"r":81,"id":"38426197","t":"오늘만 I LOVE YOU","a":"BOYNEXTDOOR","te":"IF I SAY, I LOVE YOU","ae":"BOYNEXTDOOR","al":"오늘만 I LOVE YOU","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/8c/03/16/8c03163b-065d-5f3c-ba55-73c4603a3c05/198704289064_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b0/29/da/b029da0d-f3cd-231a-dabc-0704776df26f/mzaf_4183191705776683622.plus.aac.p.m4a","ms":161693,"i":1785637238,"ytv":"XVrO_3lnbig"},{"r":82,"id":"600791038","t":"이 밤을 빌려 말해요","a":"PLAVE","te":"Borrow your night","ae":"PLAVE","al":"이 밤을 빌려 말해요 (오늘 밤, 세계에서 이 사랑이 사라진다 해도 X PLAVE)","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/f7/b1/bf/f7b1bf56-468f-1f75-a22c-0998553ea40e/cover_KM0024035_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/1b/40/ab/1b40ab61-92bd-961e-e27b-f1b831235c67/mzaf_4473505657018053627.plus.aac.p.m4a","ms":180000,"i":1864310245,"ytv":"eDlYB_e5k3c"},{"r":83,"id":"604409157","t":"비 오는 새벽 소리","a":"민희","al":"천천히 강렬하게 (Soundtrack from Netflix Series)","ar":"https://cdnimg.melon.co.kr/cm2/album/images/159/48/943/15948943_20261222112258_500.jpg?YUV444/melon/resize/120","p":"","ms":0},{"r":84,"id":"32872978","t":"Dynamite","a":"방탄소년단","te":"Dynamite","ae":"BTS","al":"Dynamite (DayTime Version)","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/22/f3/8f/22f38fb9-1690-326a-d891-7aa946c2b06f/195497623273_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a3/a0/a6/a3a0a6b5-4715-b872-1aff-21e42634d9cd/mzaf_7224423421767640589.plus.aac.p.m4a","ms":199054,"i":1596532400,"ytv":"HaEYUJ2aRHs"},{"r":85,"id":"38120327","t":"APT.","a":"로제 (ROSÉ)","te":"APT.","ae":"ROSÉ & Bruno Mars","al":"APT.","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/2d/1a/7d/2d1a7d91-587e-0ceb-d434-327bd66d9e86/075679628312.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/7a/15/38/7a1538f3-f41a-a2eb-0f24-8eb6712ee043/mzaf_7740628412097685267.plus.aac.p.m4a","ms":169917,"i":1773452221,"ytv":"DiTd771WumE"},{"r":86,"id":"603052340","t":"Dear my crazy soulmate","a":"아이유","te":"Dear my crazy soulmate","ae":"IU","al":"이 별로부터","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/0f/42/d4/0f42d4ec-e05e-afa2-225a-fa27bb65127b/cover_KM0025182_1.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/3d/4c/fe/3d4cfe0d-a77d-8675-28c3-e5f648e36e1d/mzaf_16566824249976672116.plus.aac.p.m4a","ms":156000,"i":6808583619,"ytv":"IHIt9S2DWcQ"},{"r":87,"id":"602313594","t":"Lemon Tang","a":"Hearts2Hearts (하츠투하츠)","te":"Lemon Tang","ae":"Hearts2Hearts","al":"Lemon Tang - The 2nd Mini Album","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/00/a4/c1/00a4c1fb-c2c9-83c9-af2e-44cb5da80bc4/888735956140.png/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/7a/99/ec/7a99ecd2-8fe4-4e12-0445-d958e5db4f4a/mzaf_3294454926369549404.plus.aac.p.m4a","ms":163000,"i":6779521286,"ytv":"BEPSc8q6Bd8"},{"r":88,"id":"1489805","t":"Must Have Love","a":"SG 워너비","al":"SG워너비 & 브라운아이드걸스 싱글","ar":"https://cdnimg.melon.co.kr/cm/album/images/003/31/377/331377_500.jpg/melon/resize/500/quality/80/optimize","p":"","ms":0},{"r":89,"id":"603712833","t":"Finest Thing","a":"RESCENE (리센느)","te":"Finest Thing","ae":"RESCENE","al":"PULSE","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b3/df/b7/b3dfb7ba-715f-1f5a-5528-eb82acd5225a/888272191394_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b8/d5/0c/b8d50cd5-a15a-7a83-60e7-9c8b6cabb499/mzaf_2747877822827654538.plus.aac.p.m4a","ms":140000,"i":6828335132,"ytv":"V_kzqTam8lQ"},{"r":90,"id":"2511767","t":"로맨틱 겨울 (Feat. 김진호 Of SG워너비)","a":"김진표","al":"Romantic 겨울","ar":"https://cdnimg.melon.co.kr/cm/album/images/007/45/152/745152_500.jpg/melon/resize/500/quality/80/optimize","p":"","ms":0},{"r":91,"id":"38629386","t":"like JENNIE","a":"제니 (JENNIE)","te":"like JENNIE","ae":"JENNIE","al":"Ruby","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/97/4d/0e/974d0ed9-0c7b-59da-da0f-7a22ebfc1479/196872953367.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/42/dc/06/42dc069a-1683-2d2b-6442-b3655f2b2a97/mzaf_15363406353889961611.plus.aac.p.m4a","ms":123518,"i":1800281048,"ytv":"HMQlkbXjSTM"},{"r":92,"id":"14776","t":"All I Want for Christmas Is You","a":"Mariah Carey","te":"All I Want for Christmas Is You","ae":"Mariah Carey","al":"Merry Christmas (Deluxe Anniversary Edition)","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/c6/b7/27/c6b727f7-3a32-6b43-cee2-05bb71daf1cf/dj.itfmdeif.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/df/93/49/df93491d-65a6-bb2d-eb03-9ad3b3d62438/mzaf_10792594730801509593.plus.aac.p.m4a","ms":241562,"i":585972803,"ytv":"fRyhqobl0sk"},{"r":93,"id":"601555642","t":"SWIM","a":"방탄소년단","te":"SWIM","ae":"BTS","al":"ARIRANG","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/e0/a2/b4/e0a2b443-7969-b57a-a591-cb6172c10aa7/198704943959_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/e7/ce/b3/e7ceb389-cb23-f708-cbdb-ff874be51365/mzaf_3407006493764005509.plus.aac.p.m4a","ms":159008,"i":1868482073,"ytv":"qZTVU04UOO4"},{"r":94,"id":"34908740","t":"우리들의 블루스","a":"임영웅","te":"Our Blues, Our Life","ae":"Lim Young Woong","al":"IM HERO","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/d4/da/74/d4da74d7-1c79-e22f-027e-0bd9ed2220f2/8809856807540.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/0b/e8/9e/0be89e52-5a8c-1a83-95f1-96a39e930c17/mzaf_17514836370320953591.plus.aac.p.m4a","ms":207387,"i":1698694050,"ytv":"HlTVBiAZ4v4"},{"r":95,"id":"603712836","t":"MEME","a":"RESCENE (리센느)","te":"MEME","ae":"RESCENE","al":"PULSE","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b3/df/b7/b3dfb7ba-715f-1f5a-5528-eb82acd5225a/888272191394_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/38/67/85/38678538-ed8a-cc7f-65f4-8060834f7c3c/mzaf_8730200582415754783.plus.aac.p.m4a","ms":181000,"i":6828335417,"ytv":"uGM5hvD6ku4"},{"r":96,"id":"3973781","t":"크리스마스니까","a":"성시경","al":"Jelly Christmas 2012 HEART PROJECT","ar":"https://cdnimg.melon.co.kr/cm/album/images/021/68/409/2168409_500.jpg/melon/resize/500/quality/80/optimize","p":"","ms":0},{"r":97,"id":"32185128","t":"이루리","a":"우주소녀","al":"As You Wish","ar":"https://cdnimg.melon.co.kr/cm2/album/images/103/53/510/10353510_500.jpg?bf9a247a11c8e991727b0d225107f099/melon/resize/500/quality/80/optimize","p":"","ms":0},{"r":98,"id":"603712837","t":"Dragon","a":"RESCENE (리센느)","te":"Dragon","ae":"RESCENE","al":"PULSE","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b3/df/b7/b3dfb7ba-715f-1f5a-5528-eb82acd5225a/888272191394_Cover.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/fd/4d/4d/fd4d4d20-6678-1b8d-877b-e8da5c4e9fce/mzaf_5194104855636035765.plus.aac.p.m4a","ms":220000,"i":6828335632,"ytv":"2mi_9Q01MkI"},{"r":99,"id":"37901626","t":"Die With A Smile","a":"Lady Gaga","te":"Die With A Smile","ae":"Lady Gaga & Bruno Mars","al":"Die With A Smile","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/11/ae/f2/11aef294-f57c-bab9-c9fc-529162984e62/24UMGIM85348.rgb.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/07/6a/99/076a99ed-b946-431b-6f1f-54fa187ca5bd/mzaf_8102882277995122875.plus.aac.p.m4a","ms":251668,"i":1762656732,"ytv":"DlFXDl_ROAM"},{"r":100,"id":"602732384","t":"Pop Off Pop Off","a":"KiiiKiii (키키)","te":"Pop Off Pop Off","ae":"KiiiKiii","al":"WhyKiiiKiii","ar":"https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/07/82/06/078206df-b63f-d1e6-4c62-d56e69949b30/885288015478.jpg/100x100bb.jpg","p":"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b0/d2/0f/b0d20fdb-b402-cd95-48a2-3a7bd9cada41/mzaf_11607706321025427027.plus.aac.p.m4a","ms":141285,"i":6796609794,"ytv":"QbsbqekMkCU"}];
 
   // 내장 차트 한 곡 → 플레이리스트/재생기에서 쓰는 트랙 객체
   // ytv = 작업 시점에 공개 인스턴스 검색 + YouTube oEmbed로 대조해 미리 매칭해 둔 영상 ID
   const chartTrack = (raw) => ({
-    uid: 'm' + raw.r,
+    uid: 'm' + (raw.id || raw.r),
     title: raw.t,
     artist: raw.a,
     album: String(raw.al || '').replace(/\s*-\s*(Single|EP)$/i, ''),
@@ -1894,23 +1822,146 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     chart: { rank: raw.r, titleEn: raw.te || '', artistEn: raw.ae || '' }
   });
 
-  const chartTracks = MELON_TOP100.map(chartTrack);
+  let chartTracks = MELON_TOP100.map(chartTrack);
+  let chartUpdatedAt = '';        // chart.json 을 마지막으로 받아 온 시각 (기준 날짜와 별개)
+  const CHART_JSON_FILE = 'chart.json';
+  const CHART_CACHE_KEY = 'pickleMusic.chart.v1';
 
   /* =========================================================
-     홈 추천 큐레이션 — 멜론 TOP 100 안에서 분위기별로 골라 묶었다
+     멜론 TOP 100 — 같은 주소의 chart.json 을 새로 받아 바꾼다
+     (v2.3: 예전에는 내장 스냅샷이 고정이라 「새로고침」이 날짜를 바꾸지 못했다)
+     ========================================================= */
+  function chartFromJson(d) {
+    if (!d || typeof d !== 'object' || !Array.isArray(d.tracks)) return null;
+    const date = String(d.date || '');
+    if (!/^\d{4}\.\d{2}\.\d{2}$/.test(date)) return null;
+    const rows = [];
+    d.tracks.forEach((x, i) => {
+      if (!x || !x.t) return;
+      const r = Number(x.r) || (i + 1);
+      rows.push(Object.assign({}, x, { r: r }));
+    });
+    if (rows.length < 10) return null;
+    return { date: date, updated: String(d.updated || ''), source: String(d.source || 'melon'), rows: rows, tracks: rows.map(chartTrack) };
+  }
+
+  function chartSignature(list) {
+    return (list || []).map((t) => (t.chart ? t.chart.rank : '') + ':' + (t.title || '') + ':' + (t.artist || '')).join('|');
+  }
+
+  function loadChartCache() {
+    try {
+      const raw = localStorage.getItem(CHART_CACHE_KEY);
+      return raw ? chartFromJson(JSON.parse(raw)) : null;
+    } catch (_) { return null; }
+  }
+
+  function saveChartCache(chart) {
+    if (!chart || !chart.rows) return;
+    try {
+      localStorage.setItem(CHART_CACHE_KEY, JSON.stringify({ source: chart.source, date: chart.date, updated: chart.updated, tracks: chart.rows }));
+    } catch (_) {}
+  }
+
+  // 새 차트를 화면 전체에 반영한다 (차트 탭 + 홈 추천 + 내장 검색)
+  function applyChartData(chart, opts) {
+    if (!chart || !chart.tracks || !chart.tracks.length) return false;
+    CHART_DATE = chart.date;
+    chartTracks = chart.tracks;
+    chartUpdatedAt = chart.updated || '';
+    if (opts && opts.resetRecs) resetRecs();
+    renderChart();
+    renderRecs();
+    return true;
+  }
+
+  async function fetchLiveChart() {
+    const url = CHART_JSON_FILE + '?_t=' + Date.now();
+    const r = await fetch(url, { cache: 'no-store' });
+    if (!r || !r.ok) throw new Error('chart-http-' + (r ? r.status : 0));
+    const text = await r.text();
+    const chart = chartFromJson(JSON.parse(text));
+    if (!chart) throw new Error('chart-bad');
+    return chart;
+  }
+
+  // 앱을 열면 조용히 오늘 차트가 새로 올라왔는지 본다 (실패해도 내장 차트 그대로)
+  async function syncLiveChart(opts) {
+    let chart = null;
+    try { chart = await fetchLiveChart(); } catch (_) { return null; }
+    if (!chart) return null;
+    const changed = chart.date !== CHART_DATE || chartSignature(chart.tracks) !== chartSignature(chartTracks);
+    if (!changed) return { changed: false, date: CHART_DATE };
+    saveChartCache(chart);
+    applyChartData(chart, { resetRecs: true });
+    if (!(opts && opts.silent)) toast('차트를 새로 불러왔어요 · ' + CHART_DATE + ' 기준');
+    return { changed: true, date: CHART_DATE };
+  }
+
+  /* =========================================================
+     홈 추천 큐레이션 — 멜론 TOP 100 안에서 분위기별로 곡을 넉넉히 골라 두고
+     ↻ 새로고침할 때마다 이전과 겹치지 않는 새 곡으로 바꿔 보여 준다
      ========================================================= */
   const REC_CURATION = [
-    { id: 'recToday',   key: 'today',   ranks: [1, 7, 14, 23, 29, 58, 71, 76] },
-    { id: 'recEmotion', key: 'emotion', ranks: [24, 30, 34, 37, 44, 48, 73, 78] },
-    { id: 'recDrive',   key: 'drive',   ranks: [5, 17, 39, 45, 63, 75, 81, 96] },
-    { id: 'recNight',   key: 'night',   ranks: [51, 55, 62, 64, 87, 91, 100, 2] }
+    { id: 'recToday',   key: 'today',   label: '오늘의 추천곡', size: 8,
+      ranks: [1, 7, 14, 23, 29, 58, 71, 76, 3, 10, 18, 25, 33, 41, 49, 56, 64, 68, 73, 80, 84, 89, 92, 95, 12, 21, 37, 45, 52, 61, 79, 87] },
+    { id: 'recEmotion', key: 'emotion', label: '멜론 감성',     size: 8,
+      ranks: [24, 30, 34, 37, 44, 48, 73, 78, 2, 6, 13, 19, 28, 32, 39, 46, 51, 54, 60, 65, 70, 77, 82, 86, 91, 99, 100, 11, 16, 27, 42, 57] },
+    { id: 'recDrive',   key: 'drive',   label: '드라이브',      size: 8,
+      ranks: [5, 17, 39, 45, 63, 75, 81, 96, 4, 9, 15, 20, 26, 35, 40, 47, 53, 59, 66, 72, 52, 62, 67, 74, 83, 88, 93, 97, 8, 22, 31, 38] },
+    { id: 'recNight',   key: 'night',   label: '밤에 듣는 노래', size: 8,
+      ranks: [51, 55, 62, 64, 87, 91, 100, 2, 6, 12, 18, 24, 29, 36, 43, 48, 56, 61, 67, 74, 79, 86, 90, 98, 3, 13, 25, 33, 47, 58, 76, 84] }
   ];
-  const recTracks = {};
-  REC_CURATION.forEach((c) => {
-    recTracks[c.id] = c.ranks
-      .map((r) => chartTracks.find((t) => t.chart && t.chart.rank === r))
-      .filter(Boolean);
-  });
+  const recTracks = {};      // 섹션 id → 지금 보여 주는 곡 배열
+  const recPicked = {};      // 섹션 id → 최근에 보여 준 곡 uid 들 (새로고침 때 겹치지 않게)
+
+  function recPool(c) {
+    if (!c) return [];
+    const out = [];
+    (c.ranks || []).forEach((r) => {
+      const t = chartTracks.find((x) => x.chart && x.chart.rank === r);
+      if (t && !out.some((x) => x.uid === t.uid)) out.push(t);
+    });
+    return out;
+  }
+
+  // 기본 추천 8곡으로 되돌린다 (앱 시작 · 차트가 새로 바뀔 때)
+  function resetRecs() {
+    REC_CURATION.forEach((c) => {
+      const pool = recPool(c);
+      recTracks[c.id] = pool.slice(0, c.size);
+      recPicked[c.id] = recTracks[c.id].map((t) => t.uid);
+    });
+  }
+
+  // ↻ 새로고침 — 지금 보이는 곡과 최근에 보여 준 곡을 빼고 새 곡을 고른다
+  function refreshRecs(sectionId) {
+    const list = sectionId ? REC_CURATION.filter((c) => c.id === sectionId) : REC_CURATION;
+    let changed = 0;
+    list.forEach((c) => {
+      const pool = recPool(c);
+      if (!pool.length) return;
+      const cur = recTracks[c.id] || [];
+      const curSet = new Set(cur.map((t) => t.uid));
+      const seen = new Set(recPicked[c.id] || []);
+      let cand = pool.filter((t) => !curSet.has(t.uid) && !seen.has(t.uid));
+      if (cand.length < c.size) {
+        // 한 바퀴 다 돌았으면 지금 보이는 곡만 빼고 처음부터 다시 고른다
+        seen.clear();
+        curSet.forEach((u) => seen.add(u));
+        cand = pool.filter((t) => !curSet.has(t.uid));
+      }
+      if (!cand.length) return;
+      const taken = shuffleArray(cand.slice()).slice(0, c.size);
+      taken.forEach((t) => seen.add(t.uid));
+      recTracks[c.id] = taken;
+      recPicked[c.id] = Array.from(seen);
+      changed++;
+    });
+    if (changed) renderRecs();
+    return changed;
+  }
+  resetRecs();
 
   // 외부 API가 막혔거나 결과가 없을 때 쓰는 내장 검색
   function searchBuiltin(query) {
@@ -5211,6 +5262,8 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
   function closeModal(opts) {
     const wasOpen = modalOpen;
     modalOpen = false;
+    // 캡처 미리보기 시트를 닫으면 진행 중인 읽기·찾기도 바로 멈춘다
+    if (captureSession) { captureSession.cancelled = true; captureSession = null; }
     const root = $('#modalRoot');
     if (root) root.innerHTML = '';
     document.removeEventListener('keydown', onModalKey);
@@ -5685,6 +5738,700 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     };
   }
 
+  /* =========================================================
+     📷 캡처로 가져오기 — 다른 음원 사이트의 재생목록 캡처 사진에서 곡을 읽어 담는다
+     1) 사진 → 글자 읽기 (이 기능을 처음 쓸 때만 필요한 도구를 내려받는다)
+     2) 글자 → 곡 후보 (순위·재생시간·버튼 글씨 같은 잡음 제거, “곡명 - 가수” · 두 줄 패턴)
+     3) 미리보기 시트에서 체크·수정 → 차트·iTunes 로 찾아 매칭 → 선택한 곡만 담기
+     ========================================================= */
+  const CAPTURE_MAX_IMAGES = 6;
+  const CAPTURE_MAX_SONGS = 60;
+  const CAPTURE_MATCH_CONCURRENCY = 3;
+  const CAPTURE_ONLINE_LIMIT = 24;          // iTunes 에 물어보는 곡 수 상한(내장 차트에 없는 곡만)
+  const CAPTURE_OCR_SRC = [
+    'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',
+    'https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.min.js'
+  ];
+
+  /* ---------- 사진 읽기 도구 (처음 쓸 때만 불러온다) ---------- */
+  let captureOcrLibPromise = null;
+  function loadCaptureOcrLib() {
+    try {
+      if (window.Tesseract && window.Tesseract.createWorker) return Promise.resolve(window.Tesseract);
+    } catch (_) {}
+    if (captureOcrLibPromise) return captureOcrLibPromise;
+    captureOcrLibPromise = new Promise((resolve, reject) => {
+      let idx = 0;
+      const tryNext = () => {
+        if (idx >= CAPTURE_OCR_SRC.length) { captureOcrLibPromise = null; reject(new Error('ocr-load-failed')); return; }
+        const url = CAPTURE_OCR_SRC[idx++];
+        const s = document.createElement('script');
+        s.src = url;
+        s.async = true;
+        let settled = false;
+        s.onload = () => {
+          if (settled) return; settled = true;
+          if (window.Tesseract && window.Tesseract.createWorker) resolve(window.Tesseract);
+          else tryNext();
+        };
+        s.onerror = () => { if (settled) return; settled = true; tryNext(); };
+        try { document.head.appendChild(s); } catch (_) { tryNext(); }
+      };
+      tryNext();
+    });
+    return captureOcrLibPromise;
+  }
+
+  let captureOcrWorker = null;
+  let captureOcrListener = null;
+  let captureOcrIdleTimer = null;
+  function releaseCaptureOcrWorkerAfter(ms) {
+    if (captureOcrIdleTimer) clearTimeout(captureOcrIdleTimer);
+    captureOcrIdleTimer = setTimeout(() => { terminateCaptureOcrWorker(); }, ms || 120000);
+  }
+  async function terminateCaptureOcrWorker() {
+    if (captureOcrIdleTimer) { clearTimeout(captureOcrIdleTimer); captureOcrIdleTimer = null; }
+    const cur = captureOcrWorker;
+    captureOcrWorker = null;
+    captureOcrListener = null;
+    if (!cur) return;
+    try { const w = await cur.p; if (w && w.terminate) await w.terminate(); } catch (_) {}
+  }
+  function getCaptureOcrWorker() {
+    if (captureOcrWorker) return captureOcrWorker.p;
+    const holder = { p: null, at: Date.now() };
+    holder.p = loadCaptureOcrLib().then((T) => T.createWorker('kor+eng', 1, {
+      logger: (m) => { if (captureOcrListener) { try { captureOcrListener(m); } catch (_) {} } }
+    }));
+    holder.p.catch(() => { if (captureOcrWorker === holder) captureOcrWorker = null; });
+    captureOcrWorker = holder;
+    return holder.p;
+  }
+
+  // 작은 캡처는 두 배로 키워 캔버스에 옮겨 읽기 쉽게 한다 (캔버스를 못 쓰면 원본 그대로)
+  function prepareCaptureImage(file) {
+    return new Promise((resolve) => {
+      try {
+        if (typeof Image === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) { resolve(file); return; }
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        const finish = (v) => { try { URL.revokeObjectURL(url); } catch (_) {} resolve(v); };
+        img.onload = () => {
+          try {
+            const w0 = img.naturalWidth || img.width || 0;
+            const h0 = img.naturalHeight || img.height || 0;
+            const cv = document.createElement('canvas');
+            if (!cv || typeof cv.getContext !== 'function' || !w0 || !h0) { finish(file); return; }
+            let scale = w0 < 1000 ? 2 : (w0 < 1400 ? 1.5 : 1);
+            if (Math.max(w0, h0) * scale > 2800) scale = 2800 / Math.max(w0, h0);
+            cv.width = Math.max(1, Math.round(w0 * scale));
+            cv.height = Math.max(1, Math.round(h0 * scale));
+            const ctx = cv.getContext('2d');
+            if (!ctx) { finish(file); return; }
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, cv.width, cv.height);
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(img, 0, 0, cv.width, cv.height);
+            finish(cv);
+          } catch (_) { finish(file); }
+        };
+        img.onerror = () => finish(file);
+        img.src = url;
+      } catch (_) { resolve(file); }
+    });
+  }
+
+  // 사진들에서 글자를 읽어 낸다. 진행 상황은 친근한 한국어 문구로만 보여 준다.
+  async function ocrCaptureImages(files, hooks) {
+    if (typeof window.__captureOcrMock === 'function') {
+      if (hooks && hooks.onProgress) hooks.onProgress({ phase: 'recognize', index: 0, total: files.length, pct: 100 });
+      const mocked = await window.__captureOcrMock(files);
+      return Array.isArray(mocked) ? mocked.map((x) => String(x || '')) : [String(mocked || '')];
+    }
+    const worker = await getCaptureOcrWorker();
+    const out = [];
+    for (let i = 0; i < files.length; i++) {
+      if (hooks && hooks.isCancelled && hooks.isCancelled()) return out;
+      if (hooks && hooks.onProgress) hooks.onProgress({ phase: 'prepare', index: i, total: files.length, pct: 0 });
+      captureOcrListener = (m) => {
+        if (!m || !hooks || !hooks.onProgress) return;
+        const st = String(m.status || '');
+        const pct = Math.max(0, Math.min(100, Math.round((m.progress || 0) * 100)));
+        if (st.indexOf('recognizing') >= 0) hooks.onProgress({ phase: 'recognize', index: i, total: files.length, pct: pct });
+        else hooks.onProgress({ phase: 'prepare', index: i, total: files.length, pct: pct });
+      };
+      try {
+        const src = await prepareCaptureImage(files[i]);
+        const res = await worker.recognize(src);
+        out.push(String((res && res.data && res.data.text) || ''));
+      } catch (e) {
+        console.warn('capture-ocr image failed', e);
+        out.push('');
+      }
+    }
+    captureOcrListener = null;
+    releaseCaptureOcrWorkerAfter(120000);
+    return out;
+  }
+
+  /* ---------- 캡처 글자에서 잡음 지우기 ---------- */
+  const CAPTURE_UI_WORDS = [
+    '재생', '전체 재생', '전체재생', '전체 듣기', '전체듣기', '듣기', '담기', '더보기', '편집',
+    '좋아요', '좋아하는 곡', '좋아요한 곡', '좋아요한 노래', '선택', '전체선택', '전체 선택',
+    '곡', '노래', '앨범', '아티스트', '차트', '실시간 차트', '실시간', '최신', '인기', '최신음악',
+    '최신 음악', '최신 앨범', '추천', '추천곡', '플레이리스트', '재생목록', '재생 목록', '내 재생목록',
+    '내 플레이리스트', '라이브러리', '보관함', '홈', '검색', '탐색', '둘러보기', '설정', '마이',
+    '고음질', '장르', '분위기', '정렬', '셔플', '셔플 재생', '반복', '무작위 재생', '노래방', '가사',
+    '영상', '라이브', '팟캐스트', '구독', '저장됨', '오프라인', '공유', '추가', '곡 선택', '곡 정보',
+    '지금 재생', '다음 곡', '이전 곡', '일시정지', '최근 재생', '최근 들은 곡', '오늘의 추천곡',
+    '멜론 감성', '드라이브', '밤에 듣는 노래', '전체', '더보기', '만든', '좋아요한',
+    'my', 'title', 'hot', 'new', 'mv', 'flac', 'mp3', '19', 'top 100', 'top100',
+    '멜론 top 100', '멜론 top100', 'melon', 'melon chart', 'play', 'play all', 'shuffle', 'like',
+    'share', 'add', 'more', 'sort', 'search', 'home', 'library', 'explore', 'settings', 'premium',
+    'up next', 'playing', 'now playing', 'recently played', 'liked songs', 'songs', 'albums', 'artists',
+    'playlist', 'playlists', 'download', 'downloads', 'install', 'sign in', 'log in'
+  ];
+  const CAPTURE_UI_MAP = {};
+  CAPTURE_UI_WORDS.forEach((w) => { CAPTURE_UI_MAP[norm(w)] = 1; });
+  const CAPTURE_NOISE_RES = [
+    /^\d{1,3}[.)]?$/,                                    // 순위 숫자만
+    /^\d{1,3}\s*(위|등)$/,
+    /^[▲▼△▽▴▾]\s*\d+$/,
+    /^\d{1,2}:\d{2}(?::\d{2})?$/,                         // 재생시간 · 상태바 시각
+    /^\d{1,3}\s*%$/,                                      // 배터리
+    /^(5g|lte|5g\+|lte\+|wi-?fi|wifi)$/i,
+    /^(skt|kt|lg ?u\+?|u\+|sk ?telecom)$/i,
+    /^(\d{4}[.\-/])?\d{1,2}[.\-/]\d{1,2}\.?$/,            // 날짜
+    /^(오늘|어제|방금|\d+\s*(분|시간|일)\s*전)$/,
+    /^(★|☆|♥|♡)?\s*\d[\d,.]*\s*(개)?$/,                  // 좋아요 수
+    /^(멜론|지니|벅스|플로|바이브|유튜브\s*뮤직|스포티파이|애플\s*뮤직|melon|genie|bugs|flo|vibe|youtube|spotify|apple)\b[^\n]{0,20}(top|차트|100|뮤직|music)/i,
+    /^.{0,12}top\s*100.{0,8}$/i,                           // "멜론 TOP 100" 헤더가 찌그러져 읽힌 줄
+    /^[\d\s.,:%+~\-–—·•|/\\()\[\]]+$/                    // 글자 없는 기호·숫자만
+  ];
+
+  function captureIsNoise(line) {
+    const s = norm(line).replace(/^[#•·▶▷◆◇★☆\-–—\s]+/, '').trim();
+    if (!s) return true;
+    if (CAPTURE_UI_MAP[norm(s)]) return true;
+    // 버튼 글씨·상태 표시가 한 줄에 여러 개 붙은 경우("듣기 담기 더보기", "5G 82%")도 통째로 잡음
+    const toks = s.split(' ').filter(Boolean);
+    const tokOk = (tk) => CAPTURE_UI_MAP[tk] || /^\d{1,3}%?$/.test(tk) || /^(5g|lte|5g\+|lte\+|wi-?fi|wifi|skt|kt|u\+|lg ?u\+?)$/i.test(tk);
+    if (toks.length && toks.every(tokOk)) return true;
+    for (let i = 0; i < CAPTURE_NOISE_RES.length; i++) {
+      if (CAPTURE_NOISE_RES[i].test(String(line || '').trim()) || CAPTURE_NOISE_RES[i].test(s)) return true;
+    }
+    if (!/[가-힣a-zA-Z]/.test(s)) return true;              // 글자가 하나도 없다
+    if (s.length < 2) return true;
+    return false;
+  }
+
+  // 한 줄에서 순위·재생시간·배지 같은 곁가지를 떼어 낸다
+  function cleanCaptureLine(raw) {
+    let s = String(raw == null ? '' : raw);
+    try { s = s.normalize('NFC'); } catch (_) {}
+    s = s.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\u00a0/g, ' ');
+    s = s.replace(/\t+/g, '  ').replace(/ {3,}/g, '  ').trim();
+    if (!s) return '';
+    // 앞쪽 순위 표시: "1." "01)" "3위" "#2" "1  "
+    s = s.replace(/^[#\s]*(?:\d{1,3}\s*(?:[.)|]|위|등)|[▲▼△▽]\s*\d{1,3})\s*/, '');
+    // 구분자 없이 바로 띄어 쓴 순위 숫자("1 Supernova") — 1~100 사이만
+    s = s.replace(/^[#\s]*(\d{1,3})\s+(?=[^\d])/, (m, d) => {
+      const n = Number(d);
+      return (n >= 1 && n <= 100) ? '' : m;
+    });
+    // 뒤쪽 재생시간(3:45 · 3-45 · 3.45)과 배지(HOT · MV · 19 · FLAC 등)
+    s = s.replace(/\s+\d{1,3}[:.\-]\d{2}\s*$/, '');
+    let prev;
+    do {
+      prev = s;
+      s = s.replace(/\s+(?:HOT|NEW|MV|19|FLAC|MP3|고음질|최신|인기|TITLE|신곡|독점|EXCLUSIVE)$/i, '').trim();
+    } while (s !== prev);
+    s = s.replace(/^[•·▶▷◆◇★☆♥♡\-\s]+/, '').replace(/[\s·•|]+$/, '').trim();
+    return s;
+  }
+
+  // 한 줄 안에 곡명과 가수가 함께 있는 경우를 나눈다 ("곡명 - 가수" 또는 넓은 칸)
+  function splitCaptureInline(s) {
+    const m = String(s || '').match(/^(.+?)\s+[-–—/|]\s+(.+)$/);
+    if (m) {
+      const a = m[1].trim(), b = m[2].trim();
+      if (a && b && a.length <= 80 && b.length <= 60 && !captureIsNoise(a)) return { a: a, b: b };
+    }
+    const parts = String(s || '').split(/\s{2,}/).map((x) => x.trim()).filter(Boolean);
+    if (parts.length >= 2) {
+      const a = parts[0], b = parts[1];
+      if (a && b && a.length <= 80 && b.length <= 60 && !captureIsNoise(a)) return { a: a, b: b };
+    }
+    return null;
+  }
+
+  // 사진에서 읽은 글자 전체 → 곡 후보 목록 [{ raw, a, b, title, artist }]
+  //  - 재생시간이 붙은 줄을 한 곡의 제목 줄로 보고, 바로 뒤의 줄을 그 곡의 가수로 본다.
+  //    (멜론: “제목 3:27” 다음 줄 “1 가수” · 유튜브 뮤직: “1 제목 2:59” 다음 줄 “가수”)
+  //  - “곡명 - 가수” 처럼 한 줄에 다 있으면 그 줄만으로 한 곡.
+  //  - 시간·순위 표시가 없는 엉뚱한 줄(헤더·상태 표시 조각)은 잡음으로 건너뛴다.
+  function parseCaptureText(text) {
+    const rawLines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+    const recs = [];
+    for (const raw of rawLines) {
+      const trimmed = String(raw || '').trim();
+      const line = cleanCaptureLine(raw);
+      if (!line || captureIsNoise(line)) continue;
+      const hadTime = /\d{1,2}[:.\-]\d{2}\s*$/.test(trimmed) || /\d{1,2}[:.\-]\d{2}\s*$/.test(line);
+      const hadRank = /^[#\s]*\d{1,3}\s*(?:[.)\]]|위|등)\s*/.test(trimmed) || /^[#\s]*\d{1,3}\s+\S/.test(trimmed);
+      recs.push({ s: line, hadTime: hadTime, hadRank: hadRank });
+    }
+
+    const items = [];
+    const seen = {};
+    const titless = {};
+    const full = () => items.length >= CAPTURE_MAX_SONGS;
+
+    const addItem = (title, artist, raw) => {
+      title = String(title || '').replace(/\s+/g, ' ').trim();
+      artist = String(artist || '').replace(/\s+/g, ' ').trim();
+      if (!title) return;
+      if (captureIsNoise(title)) return;
+      if (artist && captureIsNoise(artist)) artist = '';
+      const tk = norm(title);
+      const fk = tk + '|' + norm(artist);
+      if (seen[fk]) return;
+      if (artist && titless[tk]) {
+        // 가수 없이 먼저 잡힌 같은 곡이 있으면 가수 있는 쪽으로 바꾼다
+        const idx = items.findIndex((it) => norm(it.title) === tk && !it.artist);
+        if (idx >= 0) items.splice(idx, 1);
+      }
+      seen[fk] = 1;
+      if (!artist) titless[tk] = 1;
+      items.push({ raw: String(raw || title).trim(), a: title, b: artist, title: title, artist: artist });
+    };
+
+    let pending = '';
+    const anchors = recs.filter((r) => r.hadTime || r.hadRank).length;
+    const useAnchors = anchors >= 2;      // 재생시간·순위 표시가 있는 화면(차트·재생목록 캡처)이면 그 신호로 줄을 맞춘다
+    if (useAnchors) {
+      for (let i = 0; i < recs.length && !full(); i++) {
+        const r = recs[i];
+        const inline = splitCaptureInline(r.s);
+        if (inline) {
+          if (pending) { addItem(pending, '', pending); pending = ''; }
+          addItem(inline.a, inline.b, r.s);
+          continue;
+        }
+        if (pending) {
+          if (r.hadTime) {
+            // 앞 줄은 가수 없이 제목만 있던 곡 — 새 제목 줄이 시작된다
+            addItem(pending, '', pending);
+            pending = r.s;
+            continue;
+          }
+          addItem(pending, r.s, pending + ' - ' + r.s);
+          pending = '';
+          continue;
+        }
+        const next = recs[i + 1];
+        if (r.hadTime || r.hadRank) { pending = r.s; continue; }
+        // 시간·순위 표시가 없는 줄: 바로 뒤가 ‘순위 붙은 가수 줄’이면 제목으로 보고 아니면 잡음으로 본다
+        if (next && next.hadRank && !next.hadTime) { pending = r.s; continue; }
+      }
+      if (pending && !full()) addItem(pending, '', pending);
+    } else {
+      // 시간·순위 표시가 없는 글(그냥 “제목 다음 줄 가수”만 있는 목록·붙여넣은 글)은 두 줄씩 짝지어 읽는다
+      let buf = [];
+      const flushPairs = () => {
+        while (buf.length && !full()) {
+          const t = buf.shift();
+          const ar = buf.shift() || '';
+          addItem(t, ar, ar ? (t + ' - ' + ar) : t);
+        }
+      };
+      for (let i = 0; i < recs.length && !full(); i++) {
+        const r = recs[i];
+        const inline = splitCaptureInline(r.s);
+        if (inline) {
+          flushPairs();
+          if (!full()) addItem(inline.a, inline.b, r.s);
+          continue;
+        }
+        buf.push(r.s);
+        if (buf.length >= 2) {
+          const t = buf.shift(), ar = buf.shift();
+          addItem(t, ar, t + ' - ' + ar);
+        }
+      }
+      flushPairs();
+    }
+    return items.slice(0, CAPTURE_MAX_SONGS);
+  }
+
+  /* ---------- 매칭 — 내장 멜론 차트 → iTunes Search API ---------- */
+  function captureMatchPool() {
+    return dedupeTracks(chartTracks.concat(state.queue || [], state.results || [], state.pageResults || []));
+  }
+  function captureParsedOf(it) {
+    const title = String((it && it.title) || '').trim();
+    const artist = String((it && it.artist) || '').trim();
+    return { raw: title + (artist ? ' - ' + artist : ''), a: title, b: artist };
+  }
+
+  function captureArtistCompatible(track, parsed) {
+    const want = norm(parsed && parsed.b);
+    if (!want) return true;
+    const have = norm(track && track.artist);
+    if (!have) return false;
+    if (have === want || have.indexOf(want) >= 0 || want.indexOf(have) >= 0) return true;
+    const wt = want.split(' ').filter((x) => x.length >= 2);
+    const ht = have.split(' ').filter((x) => x.length >= 2);
+    return wt.some((x) => ht.indexOf(x) >= 0);
+  }
+
+  async function matchCaptureItem(item, opts) {
+    if (!item) return null;
+    const title = String(item.title || '').trim();
+    if (!title) return null;
+    const parsed = captureParsedOf(item);
+    const pool = (opts && opts.pool) || captureMatchPool();
+    const local = bestListMatch(parsed, pool);
+    if (local.score >= 4 && local.track) return local.track;
+    const online = !(opts && opts.online === false) && isRemoteHttp;
+    if (!online) return null;
+    try {
+      const term = [title, String(item.artist || '').trim()].filter(Boolean).join(' ');
+      // 한국 스토어가 비어 있을 때가 있어 미국 스토어도 함께 찾는다(앱 검색 탭과 같은 방식)
+      const settled = await Promise.all([
+        itunesSearch(term, 'KR', 8).then((r) => r || [], () => []),
+        itunesSearch(term, 'US', 8).then((r) => r || [], () => [])
+      ]);
+      const rawRes = settled[0].concat(settled[1]);
+      const cand = rawRes.filter((r) => r && r.trackName).map((r) => trackFromResult(r));
+      // 온라인 검색은 같은 제목의 다른 가수 곡이 섞여 나오므로, 적어 둔 가수와 맞는 곡만 받는다
+      let pick = null, pickSc = 0;
+      cand.forEach((tr) => {
+        const sc = listMatchScore(tr, parsed);
+        if (sc < 4 || sc <= pickSc) return;
+        if (!captureArtistCompatible(tr, parsed)) return;
+        pick = tr; pickSc = sc;
+      });
+      if (pick) return pick;
+    } catch (_) {}
+    return null;
+  }
+
+  /* ---------- 미리보기 시트 상태 ---------- */
+  let captureSession = null;
+  let captureToken = 0;
+  let captureItemSeq = 0;
+
+  function capRowStateText(it) {
+    if (!it) return { cls: '', text: '' };
+    if (it.status === 'searching') return { cls: '', text: '곡 정보를 찾는 중…' };
+    if (it.status === 'matched' && it.track) {
+      return { cls: 'ok', text: '찾았어요 · ' + (it.track.title || '') + (it.track.artist ? ' — ' + it.track.artist : '') };
+    }
+    if (it.status === 'none') return { cls: 'miss', text: '찾지 못했어요 · 이대로 담으면 적은 이름으로 담겨요' };
+    return { cls: '', text: '' };
+  }
+
+  function captureRowHtml(it) {
+    const st = capRowStateText(it);
+    const artUrl = it.track ? coverOf(it.track) : placeholderArt(it.title || '♪');
+    return '<div class="cap-row' + (it.checked ? '' : ' off') + '" data-cid="' + esc(it.id) + '">' +
+      '<label class="cap-check"><input type="checkbox" data-cap-check aria-label="' + esc(it.title || '곡') + ' 담기 선택"' + (it.checked ? ' checked' : '') + '></label>' +
+      '<img class="cap-art" src="' + esc(artUrl) + '" alt="">' +
+      '<div class="cap-fields">' +
+        '<input class="cap-title" type="text" data-cap-title value="' + esc(it.title) + '" placeholder="곡명" autocomplete="off" aria-label="곡명">' +
+        '<input class="cap-artist" type="text" data-cap-artist value="' + esc(it.artist) + '" placeholder="아티스트" autocomplete="off" aria-label="아티스트">' +
+        '<div class="cap-state' + (st.cls ? ' ' + st.cls : '') + '">' + esc(st.text) + '</div>' +
+      '</div></div>';
+  }
+
+  function renderCaptureRows() {
+    const rows = $('#capRows');
+    if (!rows) return;
+    const s = captureSession;
+    if (!s || !s.items.length) {
+      rows.innerHTML = (s && s.phase !== 'reading') ? '<div class="cap-empty">아직 읽은 곡이 없어요. 아래에 곡 목록을 직접 붙여넣어 보세요.</div>' : '';
+      return;
+    }
+    rows.innerHTML = s.items.map(captureRowHtml).join('');
+  }
+
+  function paintCaptureRow(it) {
+    const rows = $('#capRows');
+    if (!rows || !rows.querySelector || !it) return;
+    const row = rows.querySelector('[data-cid="' + it.id + '"]');
+    if (!row) return;
+    if (row.classList) row.classList.toggle('off', !it.checked);
+    const art = row.querySelector('.cap-art');
+    if (art) art.src = it.track ? coverOf(it.track) : placeholderArt(it.title || '♪');
+    const st = capRowStateText(it);
+    const stateEl = row.querySelector('.cap-state');
+    if (stateEl) { stateEl.textContent = st.text; stateEl.className = 'cap-state' + (st.cls ? ' ' + st.cls : ''); }
+    const focused = document.activeElement;
+    const tIn = row.querySelector('.cap-title');
+    const aIn = row.querySelector('.cap-artist');
+    if (tIn && tIn !== focused && tIn.value !== it.title) tIn.value = it.title;
+    if (aIn && aIn !== focused && aIn.value !== it.artist) aIn.value = it.artist;
+  }
+
+  function updateCaptureUi() {
+    const s = captureSession;
+    if (!s) return;
+    const pEl = $('#capProgressText');
+    const bar = $('#capBar');
+    const st = $('#capState');
+    const btn = $('#capAddBtn');
+    if (pEl) pEl.textContent = s.progressText || '';
+    if (bar && bar.style) bar.style.width = Math.max(0, Math.min(100, s.pct || 0)) + '%';
+    if (st) {
+      const checked = s.items.filter((it) => it.checked).length;
+      const matched = s.items.filter((it) => it.checked && it.status === 'matched').length;
+      const searching = s.items.some((it) => it.checked && (it.status === 'idle' || it.status === 'searching'));
+      st.textContent = s.items.length
+        ? ('선택 ' + checked + '곡' + (matched ? ' · 확인된 곡 ' + matched + '곡' : '') + (searching ? ' · 찾는 중…' : ''))
+        : '';
+    }
+    if (btn) {
+      const n = s.items.filter((it) => it.checked && String(it.title || '').trim()).length;
+      btn.disabled = !n || s.phase === 'reading';
+      btn.textContent = n ? ('선택한 ' + n + '곡 담기') : '선택한 곡 담기';
+    }
+  }
+
+  async function rematchCaptureItem(session, it) {
+    if (!session || !it) return;
+    const runId = session.runId || 0;
+    it.status = 'searching';
+    it.track = null;
+    paintCaptureRow(it);
+    updateCaptureUi();
+    let tr = null;
+    try { tr = await matchCaptureItem(it, { online: true }); } catch (_) { tr = null; }
+    if (captureSession !== session || session.cancelled || (session.runId || 0) !== runId) return;
+    it.track = tr || null;
+    it.status = tr ? 'matched' : 'none';
+    if (tr) { if (tr.title) it.title = tr.title; if (tr.artist) it.artist = tr.artist; }
+    paintCaptureRow(it);
+    updateCaptureUi();
+  }
+
+  // 여러 곡을 동시 3개까지만 찾아 매칭한다 (차트에 있으면 바로, 없으면 iTunes 에 물어봄)
+  async function matchCaptureItems(session, onEach) {
+    const items = session.items.slice();
+    const runId = session.runId || 0;
+    const pool = captureMatchPool();
+    let cursor = 0, done = 0, onlineLeft = CAPTURE_ONLINE_LIMIT;
+    const alive = () => captureSession === session && !session.cancelled && (session.runId || 0) === runId;
+    const worker = async () => {
+      while (cursor < items.length) {
+        if (!alive()) return;
+        const it = items[cursor++];
+        if (!it || !String(it.title || '').trim()) { done++; if (onEach) onEach(it, done, items.length); continue; }
+        it.status = 'searching';
+        if (onEach) onEach(it, done, items.length);
+        let tr = null;
+        try {
+          const hit = bestListMatch(captureParsedOf(it), pool);
+          if (hit.score >= 4 && hit.track) tr = hit.track;
+          else if (onlineLeft > 0 && isRemoteHttp) {
+            onlineLeft--;
+            tr = await matchCaptureItem(it, { pool: pool, online: true });
+          }
+        } catch (_) { tr = null; }
+        if (!alive()) return;
+        it.track = tr || null;
+        it.status = tr ? 'matched' : 'none';
+        if (tr) { if (tr.title) it.title = tr.title; if (tr.artist) it.artist = tr.artist; }
+        done++;
+        if (onEach) onEach(it, done, items.length);
+      }
+    };
+    session.matching = true;
+    if (onEach) onEach(null, 0, items.length);
+    try {
+      const workers = [];
+      for (let i = 0; i < Math.min(CAPTURE_MATCH_CONCURRENCY, items.length); i++) workers.push(worker());
+      await Promise.all(workers);
+    } finally {
+      if (captureSession === session && (session.runId || 0) === runId) {
+        session.matching = false;
+        if (onEach) onEach(null, done, items.length);
+      }
+    }
+  }
+
+  function setCaptureItems(session, items) {
+    session.runId = (session.runId || 0) + 1;
+    session.items = items.map((it) => ({
+      id: 'c' + (++captureItemSeq),
+      title: it.title || it.a || '', artist: it.artist || it.b || '', raw: it.raw || '',
+      checked: true, status: 'idle', track: null
+    }));
+    session.phase = 'ready';
+    session.pct = 100;
+    session.progressText = session.items.length + '곡을 찾았어요. 잘못 읽은 줄은 체크를 풀거나 이름을 고쳐 주세요.';
+    renderCaptureRows();
+    updateCaptureUi();
+    matchCaptureItems(session, (it, done, total) => {
+      if (captureSession !== session) return;
+      if (it) paintCaptureRow(it);
+      updateCaptureUi();
+    });
+  }
+
+  function applyCapturePaste(session, text) {
+    if (!session) return 0;
+    const items = parseCaptureText(text);
+    if (!items.length) {
+      session.progressText = '붙여넣은 글에서 곡을 찾지 못했어요. “곡명 - 아티스트” 한 줄씩 적어 주세요.';
+      updateCaptureUi();
+      return 0;
+    }
+    session.progressText = items.length + '곡을 찾았어요. 찾는 동안 잠시만 기다려 주세요…';
+    setCaptureItems(session, items);
+    return items.length;
+  }
+
+  function openCapturePreviewModal(session) {
+    const inner =
+      '<button class="btn ghost small modal-close" type="button" id="capClose">닫기 ✕</button>' +
+      '<h2>📷 캡처로 가져오기</h2>' +
+      '<p class="sub">다른 음원 사이트의 재생목록을 캡처한 사진에서 곡을 읽어요. 잘못 읽은 줄은 체크를 풀거나 이름을 고쳐 주세요. 고른 곡만 재생리스트에 담겨요.</p>' +
+      '<div class="cap-progress"><div class="cap-bar"><i id="capBar"></i></div><div class="cap-text" id="capProgressText"></div></div>' +
+      '<div class="cap-rows" id="capRows"></div>' +
+      '<div class="cap-paste"><details id="capPasteWrap"><summary>사진이 잘 안 읽히나요? 글로 직접 붙여넣기</summary>' +
+        '<textarea id="capPaste" placeholder="한 줄에 한 곡씩, 곡명 - 아티스트&#10;예) 밤양갱 - 비비&#10;Supernova - aespa" aria-label="곡 목록 직접 붙여넣기"></textarea>' +
+        '<button class="btn small ghost" type="button" id="capPasteApply">이 글로 다시 찾기</button></details></div>' +
+      '<div class="list-status" id="capState"></div>' +
+      '<div class="modal-actions">' +
+        '<button class="btn ghost" type="button" id="capCancel">닫기</button>' +
+        '<button class="btn primary" type="button" id="capAddBtn" disabled>선택한 곡 담기</button>' +
+      '</div>';
+    mountModal(inner);
+    const c1 = $('#capClose');
+    if (c1) c1.onclick = closeModal;
+    const c2 = $('#capCancel');
+    if (c2) c2.onclick = closeModal;
+    const addBtn = $('#capAddBtn');
+    if (addBtn) addBtn.onclick = () => commitCaptureSelection();
+    const pasteBtn = $('#capPasteApply');
+    if (pasteBtn) pasteBtn.onclick = () => {
+      const ta = $('#capPaste');
+      const n = applyCapturePaste(session, ta ? ta.value : '');
+      if (n) toast(n + '곡을 다시 찾아볼게요.');
+    };
+    const rowsEl = $('#capRows');
+    if (rowsEl) {
+      rowsEl.addEventListener('change', (ev) => {
+        const t = ev && ev.target;
+        if (!t || !t.closest) return;
+        const row = t.closest('[data-cid]');
+        if (!row) return;
+        const it = session.items.find((x) => x.id === row.getAttribute('data-cid'));
+        if (!it) return;
+        if (t.matches && t.matches('[data-cap-check]')) {
+          it.checked = !!t.checked;
+          if (row.classList) row.classList.toggle('off', !it.checked);
+          updateCaptureUi();
+          return;
+        }
+        if (t.matches && (t.matches('.cap-title') || t.matches('.cap-artist'))) {
+          const tEl = row.querySelector('.cap-title');
+          const aEl = row.querySelector('.cap-artist');
+          const nt = String(tEl ? tEl.value : it.title).trim();
+          const na = String(aEl ? aEl.value : it.artist).trim();
+          if (nt !== it.title || na !== it.artist) {
+            it.title = nt; it.artist = na;
+            rematchCaptureItem(session, it);
+          }
+        }
+      });
+    }
+    renderCaptureRows();
+    updateCaptureUi();
+  }
+
+  function commitCaptureSelection() {
+    const s = captureSession;
+    if (!s) return { added: 0, dup: 0 };
+    const picked = s.items.filter((it) => it.checked && (it.track || String(it.title || '').trim()));
+    if (!picked.length) { toast('담을 곡을 먼저 골라 주세요.', 'err'); return { added: 0, dup: 0 }; }
+    const addedTracks = [];
+    let dup = 0;
+    bulkAdd = true;
+    try {
+      picked.forEach((it) => {
+        const base = it.track || {
+          title: String(it.title || '').trim(), artist: String(it.artist || '').trim(),
+          album: '', artwork: '', artworkSmall: '', durationMs: 0, previewUrl: '', yt: '', local: null, lyrics: null
+        };
+        const t = Object.assign({}, base, { uid: uid() });
+        if (addToQueue(t, { silent: true })) addedTracks.push(t); else dup++;
+      });
+    } finally { bulkAdd = false; }
+    saveState();
+    closeModal();
+    renderAll();
+    // 담은 곡은 백그라운드에서 영상 ID → 스트림 순서로 미리 찾아 둔다 (v2.2 선해석 큐)
+    addedTracks.slice(0, 12).forEach((t, i) => prefetchTrack(t, 250 + i * 450));
+    const msg = addedTracks.length
+      ? (addedTracks.length + '곡을 재생리스트에 담았어요' + (dup ? ' · 중복 ' + dup + '곡 제외' : ''))
+      : ('이미 재생리스트에 있는 곡이에요 · 중복 ' + dup + '곡 제외');
+    toast(msg);
+    return { added: addedTracks.length, dup: dup };
+  }
+
+  // 「📷 캡처로 가져오기」 — 사진을 고르면 곧바로 미리보기 시트를 열고 읽기 시작한다
+  async function startCaptureImport(fileList) {
+    const files = Array.from(fileList || []).filter((f) => f && (/^image\//i.test(f.type || '') || /\.(png|jpe?g|webp|bmp|gif|heic|heif)$/i.test(f.name || '')));
+    if (!files.length) { toast('캡처한 사진을 골라 주세요.', 'err'); return null; }
+    const chosen = files.slice(0, CAPTURE_MAX_IMAGES);
+    const session = {
+      token: ++captureToken, phase: 'reading', images: chosen, imageIndex: 0, pct: 0, runId: 0,
+      progressText: (chosen.length > 1 ? ('사진 ' + chosen.length + '장에서 곡 정보를 읽을 준비 중…') : '사진에서 곡 정보를 읽을 준비 중…'),
+      items: [], matching: false, cancelled: false, pasted: ''
+    };
+    captureSession = session;
+    openCapturePreviewModal(session);
+    try {
+      const texts = await ocrCaptureImages(chosen, {
+        isCancelled: () => session.cancelled || captureSession !== session,
+        onProgress: (p) => {
+          if (captureSession !== session || !p) return;
+          session.imageIndex = p.index;
+          session.pct = p.pct;
+          const n = p.total > 1 ? ' (' + Math.min(p.index + 1, p.total) + '/' + p.total + '장)' : '';
+          if (p.phase === 'prepare') {
+            session.progressText = '사진을 읽을 준비 중…' + (p.pct > 0 && p.pct < 100 ? ' ' + p.pct + '%' : '');
+          } else {
+            session.progressText = '사진에서 곡 정보 읽는 중…' + n + (p.pct > 0 && p.pct < 100 ? ' ' + p.pct + '%' : '');
+          }
+          updateCaptureUi();
+        }
+      });
+      if (captureSession !== session || session.cancelled) return null;
+      session.phase = 'ready';
+      session.pct = 100;
+      const items = parseCaptureText((texts || []).join('\n'));
+      if (!items.length) {
+        session.progressText = '사진에서 곡을 찾지 못했어요. 아래에 곡 목록을 직접 붙여넣어 보세요.';
+        renderCaptureRows();
+        updateCaptureUi();
+        return session;
+      }
+      setCaptureItems(session, items);
+      return session;
+    } catch (e) {
+      console.warn('capture ocr failed', e);
+      if (captureSession !== session) return null;
+      session.phase = 'error';
+      session.progressText = '사진을 읽지 못했어요. 인터넷 연결을 확인하거나 아래에 곡 목록을 직접 붙여넣어 보세요.';
+      renderCaptureRows();
+      updateCaptureUi();
+      return session;
+    }
+  }
 
   /* =========================================================
      동적 Web App Manifest
@@ -5861,25 +6608,57 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
   }
 
   /* =========================================================
-     차트 안 「새로고침」
-     — 서버에 새 판이 있으면 캐시를 건너뛰고 새로 받아 차트를 반영하고,
-       같은 판이면 지금 목록을 다시 그리며 기준 날짜를 알려 준다.
+     차트 안 「새로고침」 (v2.3)
+     — 같은 주소의 chart.json 을 캐시 없이 새로 받아 오늘의 멜론 TOP 100 으로 바꾼다.
+       받은 차트의 기준 날짜(chart.json 의 date)를 그대로 보여 주고, 받지 못하면
+       날짜를 지어내지 않고 지금 기준 날짜와 함께 못 받았다고 알려 준다.
+       chart.json 을 받지 못하면 앱 새 판 여부를 확인해 새 판이면 다시 받는다.
      ========================================================= */
+  let chartRefreshing = false;
   async function refreshChart() {
-    let remote = null;
+    if (chartRefreshing) return { busy: true, date: CHART_DATE, updated: false, fresh: false };
+    chartRefreshing = true;
+    const btn = $('#btnChartRefresh');
+    const setBtn = (busy) => {
+      if (!btn) return;
+      btn.disabled = !!busy;
+      btn.textContent = busy ? '불러오는 중…' : '새로고침';
+    };
+    setBtn(true);
     try {
-      const r = await fetch(location.pathname + '?_t=' + Date.now(), { cache: 'no-store' });
-      if (r && r.ok) remote = parseBuildMeta(await r.text());
-    } catch (_) { remote = null; }              // 확인이 실패해도 화면은 다시 그린다
-    const fresh = !!remote && remote !== APP_BUILD_VERSION;
-    if (fresh) {
-      toast('새 차트를 불러오는 중…');
-      setTimeout(hardReload, FRESH_RELOAD_DELAY_MS);
-      return { version: remote, fresh: true };
+      // 1) 오늘 차트(chart.json)를 먼저 받아 본다
+      let live = null;
+      try { live = await fetchLiveChart(); } catch (_) { live = null; }
+      if (live) {
+        const changed = live.date !== CHART_DATE || chartSignature(live.tracks) !== chartSignature(chartTracks);
+        saveChartCache(live);
+        applyChartData(live, { resetRecs: true });
+        if (changed) {
+          toast('차트를 새로 불러왔어요 · ' + CHART_DATE + ' 기준');
+          return { date: CHART_DATE, updated: true, fresh: false, version: null };
+        }
+        toast('최신 차트입니다 (' + CHART_DATE + ')');
+        return { date: CHART_DATE, updated: false, fresh: false, version: null };
+      }
+      // 2) 차트를 못 받았으면 새 앱 판이라도 있는지 확인한다
+      let remote = null;
+      try {
+        const r = await fetch(location.pathname + '?_t=' + Date.now(), { cache: 'no-store' });
+        if (r && r.ok) remote = parseBuildMeta(await r.text());
+      } catch (_) { remote = null; }              // 확인이 실패해도 화면은 다시 그린다
+      const fresh = !!remote && remote !== APP_BUILD_VERSION;
+      if (fresh) {
+        toast('새 차트를 불러오는 중…');
+        setTimeout(hardReload, FRESH_RELOAD_DELAY_MS);
+        return { version: remote, fresh: true, updated: false, date: CHART_DATE };
+      }
+      renderChart();
+      toast('차트를 불러오지 못했어요 · 지금은 ' + CHART_DATE + ' 기준이에요', 'err');
+      return { version: remote, fresh: false, updated: false, date: CHART_DATE, error: 'chart-unreachable' };
+    } finally {
+      chartRefreshing = false;
+      setBtn(false);
     }
-    renderChart();
-    toast('최신 차트입니다 (' + CHART_DATE + ')');
-    return { version: remote, fresh: false };
   }
 
   async function checkForUpdate(opts) {
@@ -6065,9 +6844,20 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     const lbox = $('#lyricsBox');
     ['wheel', 'touchstart', 'pointerdown'].forEach((ev) => lbox.addEventListener(ev, () => { userScrollAt = Date.now(); }, { passive: true }));
 
-    $('#fileInput').addEventListener('change', (e) => {
-      addLocalFiles(e.target.files);
-      e.target.value = '';
+    const capInput = $('#captureInput');
+    if (capInput) capInput.addEventListener('change', (e) => {
+      const files = e.target && e.target.files;
+      if (files && files.length) startCaptureImport(files);
+      if (e.target) e.target.value = '';
+    });
+    $$('[data-rec-refresh]').forEach((b) => {
+      b.onclick = () => {
+        const id = b.dataset ? b.dataset.recRefresh : '';
+        if (refreshRecs(id) > 0) {
+          const c = REC_CURATION.find((x) => x.id === id);
+          toast((c && c.label ? c.label : '추천곡') + '을 새로 골랐어요.');
+        }
+      };
     });
     $('#importInput').addEventListener('change', (e) => {
       if (e.target.files && e.target.files[0]) importPlaylist(e.target.files[0]);
@@ -6191,6 +6981,9 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     // v2.1 까지의 영구 스트림 캐시(v1)는 조회만 하고 검증하지 않은 막힌 주소가 섞여 있어 통째로 버린다
     try { localStorage.removeItem(STREAM_URL_CACHE_OLD); } catch (_) {}
     const hadSaved = loadState();
+    // 마지막으로 받아 둔 오늘 차트가 있으면 먼저 보여 주고, 아래에서 새 chart.json 을 몰래 확인한다
+    const cachedChart = loadChartCache();
+    if (cachedChart) applyChartData(cachedChart, { resetRecs: true });
     bind();
     applyToggles();
     applyVolume();
@@ -6220,6 +7013,8 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     }
     // 첫 곡 스트림을 조용히 미리 받아 두어 첫 ▶가 바로 소리를 내게 한다
     setTimeout(prefetchIdle, 1200);
+    // 같은 주소의 chart.json 이 오늘 차트로 새로 올라왔는지 조용히 확인한다
+    setTimeout(() => { syncLiveChart({ silent: true }); }, 900);
     // 서버 빌드를 한 번 기억해 두고, 앱으로 돌아올 때마다 새 빌드인지 본다
     setTimeout(() => checkForUpdate({ force: true }), 2500);
   }
@@ -6237,7 +7032,13 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     setView, openSheet, closeSheet, showSearchBlock, serialize, doSearch,
     renderSearchPage, doSearchPage, gatherSearch, searchPageHintText,
     SEARCH_TYPING_MS,
-    MELON_TOP100, chartTracks, chartTrack, searchBuiltin, itunesSearch, isRemoteHttp,
+    MELON_TOP100, get chartTracks() { return chartTracks; }, chartTrack, searchBuiltin, itunesSearch, isRemoteHttp,
+    chartFromJson, fetchLiveChart, syncLiveChart, applyChartData, chartSignature, saveChartCache, loadChartCache,
+    CHART_JSON_FILE, CHART_CACHE_KEY, get chartUpdatedAt() { return chartUpdatedAt; },
+    refreshRecs, resetRecs, recPool, recTracks, recPicked, REC_CURATION,
+    parseCaptureText, cleanCaptureLine, captureIsNoise, splitCaptureInline, matchCaptureItem, matchCaptureItems, captureArtistCompatible,
+    startCaptureImport, openCapturePreviewModal, commitCaptureSelection, applyCapturePaste, CAPTURE_MAX_SONGS,
+    get captureSession() { return captureSession; },
     renderChart, seedChart, findTrack, playTrack, openTrackModal,
     openSettingsModal, DEFAULT_PIPED, DEFAULT_INVIDIOUS,
     isSameTrack, dedupeTracks, queueMatch, shuffleArray, randomPlayQueue, playFromRow, onListClick,
@@ -6272,7 +7073,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     checkForUpdate, fetchRemoteBuild, isNewBuild, parseBuildMeta, applyUpdate, showUpdateBar, hideUpdateBar,
     checkAndRefreshApp, hardReload, FRESH_RELOAD_DELAY_MS,
     UPDATE_CHECK_KEY, fmtKstStamp, loadUpdateCheck, recordUpdateCheck, paintUpdateCheckTime,
-    refreshChart, CHART_DATE,
+    refreshChart, get CHART_DATE() { return CHART_DATE; },
     resetUpdate: () => { updateReloading = false; updateBaseline = null; lastUpdateCheckAt = 0; pendingUpdate = null; hideUpdateBar(); },
     get pendingUpdate() { return pendingUpdate; },
     get updateBaseline() { return updateBaseline; },
