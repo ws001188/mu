@@ -1926,7 +1926,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     { id: 'recToday',   key: 'today',   label: '오늘의 추천곡', size: 8,
       sub: '지금 시간대에 기분 좋게',
       ranks: [1, 3, 5, 7, 10, 12, 14, 18, 20, 21, 24, 25, 28, 34, 36, 37, 43, 46, 48, 53, 56, 58, 61, 63, 65, 67, 69, 73, 77, 79, 82, 84, 85, 86, 89, 91, 93, 99],
-      liveKeywords: ['2010s kpop', 'K-pop summer', 'road trip pop', 'Korean R&B'],
+      liveKeywords: ['2010s kpop', 'K-pop summer', '2010s pop', 'Korean R&B'],
       liveArtists: ['NewJeans', 'IVE', 'aespa', 'LE SSERAFIM', 'TWICE', 'BLACKPINK', 'BTS', 'Jung Kook', 'Sabrina Carpenter', 'Taylor Swift', 'Dua Lipa', 'Billie Eilish', 'Olivia Rodrigo', 'Ed Sheeran', 'Ariana Grande', 'Post Malone', 'Charlie Puth', 'SEVENTEEN', 'Red Velvet', 'Jimin'] },
     { id: 'recEmotion', key: 'emotion', label: '감성 무드',     size: 8,
       sub: '비 오는 날 · 혼자 조용히 듣기 좋은',
@@ -1936,7 +1936,7 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
     { id: 'recDrive',   key: 'drive',   label: '드라이브',      size: 8,
       sub: '낮·밤 도로에서 기분 올라가는 곡',
       ranks: [2, 3, 4, 5, 7, 8, 10, 11, 13, 14, 15, 16, 17, 18, 19, 22, 24, 25, 28, 34, 36, 37, 43, 44, 46, 47, 48, 56, 58, 61, 63, 67, 68, 69, 73, 74, 76, 78, 84, 85, 87, 89, 91, 93, 95, 97, 98, 100],
-      liveKeywords: ['2010s kpop', 'K-pop summer', 'road trip pop'],
+      liveKeywords: ['2010s kpop', 'K-pop summer', '2010s pop'],
       liveArtists: ['DAY6', 'Younha', 'JANNABI', 'Busker Busker', 'BOL4', 'IU', 'TAEYEON', 'AKMU', 'NewJeans', 'QWER', 'aespa', 'LE SSERAFIM', 'IVE', '10CM', 'The Weeknd', 'Dua Lipa', 'Harry Styles', 'OneRepublic', 'Coldplay', 'Bruno Mars', 'Maroon 5', 'Lauv', 'Charlie Puth', 'Calvin Harris', 'Ed Sheeran', 'Avicii', 'Imagine Dragons', 'Miley Cyrus', 'Taylor Swift', 'Miki Matsubara'] },
     { id: 'recNight',   key: 'night',   label: '밤에 듣는 노래', size: 8,
       sub: '늦은 밤·새벽에 잔잔하게',
@@ -2109,12 +2109,12 @@ html.host-deed .modal-backdrop{padding-bottom:calc(var(--deed-pad) + var(--deed-
   // 오늘의 추천곡 — 지금 시간대에 맞는 부제와 검색 키워드
   function todaySlot(now) {
     const h = (now || new Date()).getHours();
-    if (h >= 5 && h < 11) return { key: 'morning', sub: '아침에 기분 좋게 여는 곡', kw: ['2010s kpop', 'K-pop summer', 'road trip pop'] };
-    if (h >= 11 && h < 14) return { key: 'afternoon', sub: '점심에 가볍게 듣는 곡', kw: ['K-pop summer', 'road trip pop', '2010s kpop'] };
-    if (h >= 14 && h < 17) return { key: 'afternoon', sub: '오후에 가볍게 듣는 곡', kw: ['2010s kpop', 'K-pop summer', 'road trip pop'] };
-    if (h >= 17 && h < 21) return { key: 'evening', sub: '저녁에 어울리는 곡', kw: ['2010s kpop', 'K-pop summer', 'Korean R&B'] };
-    if (h >= 21) return { key: 'night', sub: '하루를 마무리하는 밤 곡', kw: ['Korean R&B', '2010s kpop'] };
-    return { key: 'dawn', sub: '새벽에 듣기 좋은 곡', kw: ['Korean R&B', 'jazz vocals'] };
+    if (h >= 5 && h < 11) return { key: 'morning', sub: '아침에 기분 좋게 여는 곡', kw: ['2010s kpop', 'K-pop summer', '2010s pop'] };
+    if (h >= 11 && h < 14) return { key: 'afternoon', sub: '점심에 가볍게 듣는 곡', kw: ['K-pop summer', '2010s pop', '2010s kpop'] };
+    if (h >= 14 && h < 17) return { key: 'afternoon', sub: '오후에 가볍게 듣는 곡', kw: ['2010s kpop', 'K-pop summer', '2010s pop'] };
+    if (h >= 17 && h < 21) return { key: 'evening', sub: '저녁에 어울리는 곡', kw: ['2010s kpop', 'K-pop summer', '2010s pop'] };
+    if (h >= 21) return { key: 'night', sub: '하루를 마무리하는 밤 곡', kw: ['Korean R&B', 'Korean OST ballad'] };
+    return { key: 'dawn', sub: '새벽에 듣기 좋은 곡', kw: ['Korean R&B', 'Korean OST ballad'] };
   }
   function curatedForSlot(c) {
     const pool = recCuratedPool(c);
